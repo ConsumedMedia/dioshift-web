@@ -77,8 +77,8 @@ function FloorLamp({ className }: { className?: string }) {
   );
 }
 
-/** The back of a couch in the foreground, fading into the floor. */
-function Couch({ className }: { className?: string }) {
+/** The back of a couch in the foreground, fading into the floor. Also used on /why-you-should. */
+export function Couch({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 560 70" className={className} fill="none" preserveAspectRatio="xMidYMax meet">
       <defs>

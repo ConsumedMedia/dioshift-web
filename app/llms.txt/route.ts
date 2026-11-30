@@ -105,6 +105,7 @@ ${contact}
 
 - [Home](${absoluteUrl("/")}): overview, benefits and pricing
 - [How It Works](${absoluteUrl("/how-it-works")}): the four steps from signup to launch
+- [Why You Should](${absoluteUrl("/why-you-should")}): why streaming TV works for local businesses, how it fits with other advertising, and why businesses choose Dioshift
 - [Pricing](${absoluteUrl("/pricing")}): all monthly plans, the impression calculator and what every plan includes
 - [Streaming TV Advertising Guide](${absoluteUrl("/streaming-tv-advertising")}): plain-English guide to streaming TV ads, CTV vs. OTT, targeting, impressions, cost and commercials
 - [Industries](${absoluteUrl("/industries")}): how streaming TV works for different kinds of local businesses

@@ -6,10 +6,12 @@ type CtaBannerProps = {
   subtitle?: ReactNode;
   /** Buttons. */
   children: ReactNode;
+  /** Optional row under the buttons, such as <TrustBadges />. */
+  footer?: ReactNode;
 };
 
 /** Glowing closing call to action, styled to match the homepage's final CTA. */
-export function CtaBanner({ title, subtitle, children }: CtaBannerProps) {
+export function CtaBanner({ title, subtitle, children, footer }: CtaBannerProps) {
   return (
     <Section className="pt-0 sm:pt-0" data-sticky-cta-stop>
       <div className="relative overflow-hidden rounded-3xl border border-border-bright px-6 py-16 text-center sm:py-20">
@@ -23,6 +25,7 @@ export function CtaBanner({ title, subtitle, children }: CtaBannerProps) {
           </h2>
           {subtitle && <p className="mx-auto mt-5 max-w-md text-text-dim">{subtitle}</p>}
           <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">{children}</div>
+          {footer}
         </div>
       </div>
     </Section>

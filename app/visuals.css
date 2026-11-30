@@ -91,6 +91,33 @@
   100% { opacity: 0; }
 }
 
+/* ---------- Phone feed (/why-you-should): scrolls past, thumb flicks ---------- */
+
+/* The feed holds two identical runs, so moving up by half loops seamlessly. */
+.feed-scroll {
+  animation-name: feed-scroll;
+  animation-duration: 16s;
+  animation-timing-function: linear;
+}
+@keyframes feed-scroll {
+  from { transform: translateY(0); }
+  to { transform: translateY(-50%); }
+}
+
+/* Hidden in the static state; only shows while the feed is moving. */
+.thumb-swipe {
+  opacity: 0;
+  animation-name: thumb-swipe;
+  animation-duration: 2.6s;
+  animation-timing-function: ease-in-out;
+}
+@keyframes thumb-swipe {
+  0% { opacity: 0; transform: translateY(40%); }
+  20% { opacity: 1; }
+  60% { opacity: 0.8; transform: translateY(-120%); }
+  75%, 100% { opacity: 0; transform: translateY(-140%); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-loop {
     animation: none !important;

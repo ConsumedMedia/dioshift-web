@@ -188,6 +188,32 @@ export function aboutPageJsonLd({ description, path }: { description: string; pa
   };
 }
 
+/** A plain marketing page about our service, e.g. /why-you-should. */
+export function webPageJsonLd({
+  name,
+  description,
+  path,
+}: {
+  name: string;
+  description: string;
+  path: string;
+}) {
+  const url = absoluteUrl(path);
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": `${url}#webpage`,
+    name,
+    description,
+    url,
+    inLanguage: "en-US",
+    isPartOf: { "@id": WEBSITE_ID },
+    about: { "@id": ORGANIZATION_ID },
+    publisher: { "@id": ORGANIZATION_ID },
+    primaryImageOfPage: { "@type": "ImageObject", url: SHARE_IMAGE_URL },
+  };
+}
+
 /** Streaming TV advertising for one local area, e.g. the Columbus page. */
 export function localServiceJsonLd({
   name,

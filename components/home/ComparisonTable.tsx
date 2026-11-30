@@ -76,7 +76,7 @@ function Value({ cell, highlight }: { cell: Cell; highlight?: boolean }) {
   );
 }
 
-/** Dioshift vs. the two usual alternatives. Table on md and up, stacked cards on phones. */
+/** Dioshift vs. the two usual alternatives, as a homepage section. */
 export function ComparisonTable() {
   return (
     <Section className="border-t border-border">
@@ -85,7 +85,18 @@ export function ComparisonTable() {
         title="How Dioshift compares."
         subtitle="There are a few ways to get your business on TV. Here's how they usually stack up for a local business."
       />
+      <ComparisonGrid />
+    </Section>
+  );
+}
 
+/**
+ * The comparison itself, without a section or heading, so other pages can
+ * place it under their own. Table on md and up, stacked cards on phones.
+ */
+export function ComparisonGrid() {
+  return (
+    <>
       {/* Desktop and tablet: a real table. */}
       <div className="reveal mt-14 hidden md:block">
         <table className="w-full table-fixed border-separate border-spacing-0 text-left text-[15px]">
@@ -189,6 +200,6 @@ export function ComparisonTable() {
           </li>
         ))}
       </ul>
-    </Section>
+    </>
   );
 }

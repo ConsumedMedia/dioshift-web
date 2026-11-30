@@ -17,6 +17,9 @@ const DEFAULT_INDEX = Math.max(0, PACKAGES.indexOf(POPULAR_PACKAGE));
 /** "$125": monthly price over 30 days, rounded to whole dollars. */
 const perDay = (pkg: Package) => formatPrice(Math.round(pkg.monthlyPrice / 30));
 
+/** Monthly impressions over 30 days, rounded: complete plays of the ad per day. */
+const dailyPlays = (pkg: Package) => Math.round(pkg.impressions / 30);
+
 /** Short slider tick label: 150000 -> "150K". */
 const shortImpressions = (n: number) =>
   n >= 1000 && n % 1000 === 0 ? `${n / 1000}K` : formatImpressions(n);
@@ -26,7 +29,12 @@ const shortImpressions = (n: number) =>
  * the slider can highlight the matching card. Every number here comes from
  * lib/packages.ts.
  */
-export function PricingCalculator() {
+export function PricingCalculator({
+  showDailyPlays = false,
+}: {
+  /** Add "That's about X full plays of your commercial every day" for the selected plan. */
+  showDailyPlays?: boolean;
+} = {}) {
   const [index, setIndex] = useState(DEFAULT_INDEX);
   const pkg = PACKAGES[index];
   const sliderId = useId();
@@ -76,6 +84,16 @@ export function PricingCalculator() {
           <Readout label="Per day" value={`About ${perDay(pkg)} a day`} small />
           <Readout label="Rate" value={`${formatPrice(CPM)} per 1,000 views`} small />
         </dl>
+
+        {showDailyPlays && (
+          <p aria-live="polite" className="mt-6 text-center text-base text-text-dim sm:text-lg">
+            That&apos;s about{" "}
+            <span className="font-display font-bold text-text tabular-nums">
+              {formatImpressions(dailyPlays(pkg))}
+            </span>{" "}
+            full plays of your commercial every day.
+          </p>
+        )}
 
         <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-between">
           <p className="text-sm text-text-dim">

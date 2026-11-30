@@ -13,6 +13,7 @@ const PAGES: Array<{ path: string } & Omit<Entry, "url">> = [
   { path: "/", changeFrequency: "weekly", priority: 1 },
   { path: "/pricing", changeFrequency: "monthly", priority: 0.9 },
   { path: "/how-it-works", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/why-you-should", changeFrequency: "monthly", priority: 0.8 },
   { path: "/streaming-tv-advertising", changeFrequency: "monthly", priority: 0.8 },
   { path: "/columbus-streaming-tv-advertising", changeFrequency: "monthly", priority: 0.8 },
   { path: "/industries", changeFrequency: "monthly", priority: 0.7 },

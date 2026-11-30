@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { ContinueToPayment } from "@/components/signup/ContinueToPayment";
 import { ContactFallback, ResultCard, ResultCardSkeleton, SummaryList } from "@/components/signup/ResultCard";
@@ -27,6 +28,8 @@ export default function SignupResumePage({ searchParams }: PageProps<"/signup/re
 }
 
 async function Resume({ id }: { id: string | undefined }) {
+  // Request time only. Prerendering stops here, before the database call.
+  await connection();
   let signup: SignupRow | null = null;
   try {
     signup = await getSignup(id);

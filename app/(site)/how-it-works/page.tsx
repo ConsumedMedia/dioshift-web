@@ -105,6 +105,14 @@ export default function HowItWorksPage() {
       <Section className="pt-4 sm:pt-8" containerClassName="max-w-5xl">
         <h2 className="sr-only">The four steps</h2>
         <HowItWorksStepper steps={steps} />
+        <p className="mt-10 text-center">
+          <Link
+            href="/why-you-should"
+            className="text-sm font-medium text-accent-soft transition-colors hover:text-text"
+          >
+            Not sure streaming TV is right for you? See why it works for local businesses →
+          </Link>
+        </p>
       </Section>
 
       <Section className="pt-0 sm:pt-4">

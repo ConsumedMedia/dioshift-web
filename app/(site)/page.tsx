@@ -300,6 +300,14 @@ function Benefits() {
           </li>
         ))}
       </ul>
+      <div className="mt-10 text-center">
+        <Link
+          href="/why-you-should"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-soft transition-colors hover:text-text"
+        >
+          See why it works for local businesses {icons.arrow}
+        </Link>
+      </div>
     </Section>
   );
 }

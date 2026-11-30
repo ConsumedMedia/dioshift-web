@@ -103,6 +103,7 @@ export function FaqAccordion({
                     <div className="overflow-hidden">
                       <div className="px-5 pb-6 sm:px-6">
                         <p className="max-w-2xl leading-relaxed text-text-dim">{item.answer}</p>
+                        {item.extra && <div className="mt-3">{item.extra}</div>}
                         {item.links && (
                           <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
                             {item.links.map((link) => (

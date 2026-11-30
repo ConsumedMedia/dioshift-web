@@ -53,14 +53,15 @@ export function Navbar() {
       >
         <Logo />
 
-        <ul className="hidden items-center gap-1 md:flex">
+        {/* Tighter between md and lg so all six links fit on one line at tablet widths. */}
+        <ul className="hidden items-center md:flex lg:gap-1">
           {NAV_LINKS.map((link) => (
             <li key={link.href}>
               <Link
                 href={link.href}
                 aria-current={isActive(link.href) ? "page" : undefined}
                 className={cn(
-                  "rounded-full px-3.5 py-2 text-sm transition-colors",
+                  "rounded-full px-2 py-2 text-[13px] whitespace-nowrap transition-colors lg:px-3.5 lg:text-sm",
                   isActive(link.href) ? "text-text" : "text-text-dim hover:text-text",
                 )}
               >

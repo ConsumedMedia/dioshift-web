@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   CPM,
   POPULAR_PACKAGE,
@@ -15,6 +16,8 @@ export type FaqItem = {
   answer: string;
   /** Optional follow-up links shown under the answer. */
   links?: FaqLink[];
+  /** Optional extra content under the answer, such as source lines. Not in structured data. */
+  extra?: ReactNode;
 };
 
 export type FaqGroup = { id: string; title: string; items: FaqItem[] };

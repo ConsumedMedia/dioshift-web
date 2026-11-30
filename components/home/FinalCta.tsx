@@ -38,16 +38,23 @@ export function FinalCta() {
             notice.
           </p>
 
-          <ul className="mx-auto mt-10 flex max-w-3xl flex-wrap justify-center gap-x-6 gap-y-3 border-t border-border pt-8 text-xs text-text-muted sm:text-sm">
-            {trustBadges.map((b) => (
-              <li key={b.label} className="flex items-center gap-2">
-                <span className="text-text-dim [&_svg]:size-4">{b.icon}</span>
-                {b.label}
-              </li>
-            ))}
-          </ul>
+          <TrustBadges />
         </div>
       </div>
     </Section>
+  );
+}
+
+/** The trust badges row. Also used under CtaBanner on other pages. */
+export function TrustBadges() {
+  return (
+    <ul className="mx-auto mt-10 flex max-w-3xl flex-wrap justify-center gap-x-6 gap-y-3 border-t border-border pt-8 text-xs text-text-muted sm:text-sm">
+      {trustBadges.map((b) => (
+        <li key={b.label} className="flex items-center gap-2">
+          <span className="text-text-dim [&_svg]:size-4">{b.icon}</span>
+          {b.label}
+        </li>
+      ))}
+    </ul>
   );
 }

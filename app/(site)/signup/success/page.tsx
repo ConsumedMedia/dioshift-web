@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import type Stripe from "stripe";
 import { Suspense } from "react";
 import { SignupCompletedEvent } from "@/components/SignupCompletedEvent";
@@ -40,6 +41,9 @@ const NOT_FOUND = (
 );
 
 async function Success({ sessionId }: { sessionId: string | undefined }) {
+  // Request time only. Prerendering stops here, before Stripe (which reads
+  // the clock), the database or new Date() below.
+  await connection();
   if (!sessionId || !SESSION_ID.test(sessionId)) return NOT_FOUND;
 
   // Ask Stripe directly. The webhook may not have run yet, so the database

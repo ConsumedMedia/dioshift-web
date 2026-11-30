@@ -1,5 +1,5 @@
 import { businessDaysSince, formatDate } from "@/lib/admin/format";
-import { campaignStatus } from "@/lib/admin/status";
+import { campaignStatus, cancelScheduled } from "@/lib/admin/status";
 import type { SignupRow } from "@/lib/signups";
 
 /* Overview numbers and the "Needs attention" list, computed from every signup. */
@@ -84,7 +84,7 @@ export function computeAttention(rows: SignupRow[], now: Date = new Date()): Att
       }
     }
 
-    if (row.cancel_effective_at && new Date(row.cancel_effective_at).getTime() > now.getTime()) {
+    if (cancelScheduled(row, now)) {
       items.push({
         ...base,
         key: `cancel-${row.id}`,

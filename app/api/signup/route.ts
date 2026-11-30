@@ -1,3 +1,4 @@
+import { logActivity } from "@/lib/admin/activity";
 import { createCheckoutSession } from "@/lib/checkout";
 import { HONEYPOT_FIELD, fieldErrors, signupSchema, type SignupData } from "@/lib/signup-schema";
 import { CPM, getPackageById } from "@/lib/packages";
@@ -104,6 +105,13 @@ export async function POST(request: Request) {
     console.error("[signup] Unexpected error saving signup:", err);
     return json({ ok: false, error: "We couldn't save your signup. Please try again in a moment." }, 500);
   }
+
+  // Never throws: a failed log doesn't stop the signup.
+  await logActivity(row.id, "system", "signup_created", {
+    package: row.package_id,
+    impressions: row.impressions,
+    price_cents: row.monthly_price_cents,
+  });
 
   try {
     const checkoutUrl = await createCheckoutSession(row);

@@ -16,6 +16,8 @@ export type CampaignStatus = "not_started" | "waiting_on_creative" | "ready" | "
 export interface SignupRow {
   id: string;
   created_at: string;
+  /** Set by a trigger on every update. Used for conditional (compare and set) updates. */
+  updated_at: string;
   status: SignupStatus;
 
   package_id: string;

@@ -52,6 +52,9 @@ async function adminGate(request: NextRequest) {
   }
 
   response.headers.set("X-Robots-Tag", "noindex, nofollow");
-  response.headers.set("Referrer-Policy", "no-referrer");
+  // same-origin, not no-referrer: no referrer ever leaves the site, but the
+  // browser still sends a real Origin on our own POSTs. With no-referrer,
+  // Chromium sends "Origin: null" and Next.js rejects every Server Action.
+  response.headers.set("Referrer-Policy", "same-origin");
   return response;
 }

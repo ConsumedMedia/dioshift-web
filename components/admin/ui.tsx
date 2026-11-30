@@ -72,3 +72,53 @@ export function adminButton(variant: keyof typeof BUTTONS = "secondary", classNa
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded-lg bg-white/[0.05]", className)} />;
 }
+
+/** A warning strip. "critical" is for past due while still live. */
+export function Alert({
+  tone,
+  title,
+  children,
+  icon,
+}: {
+  tone: "critical" | "red" | "amber";
+  title: string;
+  children?: ReactNode;
+  icon?: ReactNode;
+}) {
+  return (
+    <div
+      role={tone === "amber" ? "status" : "alert"}
+      className={cn(
+        "flex gap-2.5 rounded-lg border px-3 py-2.5 text-sm",
+        tone === "critical" && "border-danger bg-danger/20 text-danger shadow-[0_0_0_1px_rgba(248,113,113,0.35)]",
+        tone === "red" && "border-danger/40 bg-danger/10 text-danger",
+        tone === "amber" && "border-gold/35 bg-gold/10 text-gold",
+      )}
+    >
+      {icon && <span className="mt-px shrink-0 [&_svg]:size-4">{icon}</span>}
+      <div className="min-w-0">
+        <p className={cn("font-medium", tone === "critical" && "font-semibold")}>{title}</p>
+        {children && <div className="mt-0.5 opacity-90">{children}</div>}
+      </div>
+    </div>
+  );
+}
+
+/** Label and value rows inside a panel. Long values wrap instead of scrolling sideways. */
+export function FieldList({ children, className }: { children: ReactNode; className?: string }) {
+  return <dl className={cn("divide-y divide-border text-sm", className)}>{children}</dl>;
+}
+
+export function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-1 gap-0.5 px-4 py-2.5 sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:gap-3">
+      <dt className="text-text-muted">{label}</dt>
+      <dd className="min-w-0 break-words text-text [overflow-wrap:anywhere]">{children}</dd>
+    </div>
+  );
+}
+
+/** "Not given" placeholder for an empty value. */
+export function Empty({ children = "Not given" }: { children?: ReactNode }) {
+  return <span className="text-text-muted">{children}</span>;
+}

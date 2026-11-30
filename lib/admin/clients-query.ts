@@ -66,13 +66,27 @@ export function hasFilters(query: ClientsQuery): boolean {
   return Boolean(query.q || query.billing || query.campaign || query.creative);
 }
 
+/**
+ * The digits to look for in phone numbers, or "" when the search isn't a
+ * phone number. Only searches made of digits and phone punctuation count,
+ * so "614555", "(614) 555" and "614-555-0142" all match "(614) 555-0142".
+ * At least 3 digits, so a short number doesn't match half the list.
+ */
+export function phoneNeedle(q: string): string {
+  if (!/^[\d\s().+-]+$/.test(q)) return "";
+  const digits = q.replace(/\D/g, "");
+  return digits.length >= 3 ? digits : "";
+}
+
 /** Applies search, filters and sort. Rows come in newest first. */
 export function filterClients<T extends SignupRow>(rows: T[], query: ClientsQuery, now: Date = new Date()): T[] {
   const needle = query.q.toLowerCase();
+  const digits = phoneNeedle(query.q);
   const filtered = rows.filter((row) => {
     if (needle) {
-      const haystack = `${row.business_name}\n${row.contact_name}\n${row.email}`.toLowerCase();
-      if (!haystack.includes(needle)) return false;
+      const haystack = `${row.business_name}\n${row.contact_name}\n${row.email}\n${row.phone}`.toLowerCase();
+      const phoneMatch = digits !== "" && (row.phone ?? "").replace(/\D/g, "").includes(digits);
+      if (!haystack.includes(needle) && !phoneMatch) return false;
     }
     if (query.billing && billingKey(row, now) !== query.billing) return false;
     if (query.campaign && campaignStatus(row) !== query.campaign) return false;

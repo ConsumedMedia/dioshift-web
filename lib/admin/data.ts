@@ -1,4 +1,5 @@
 import "server-only";
+import type { ActivityEntry } from "@/lib/admin/activity";
 import { bootstrapEmail } from "@/lib/admin/auth";
 import type { SignupRow } from "@/lib/signups";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
@@ -24,6 +25,45 @@ export async function listSignups(): Promise<SignupRow[]> {
     .limit(MAX_SIGNUPS);
   if (error) throw new Error(`Could not load signups: ${error.message}`);
   return (data ?? []) as SignupRow[];
+}
+
+// ---------------------------------------------------------------------------
+// One client: notes and history
+// ---------------------------------------------------------------------------
+
+export interface SignupNote {
+  id: string;
+  signup_id: string;
+  author_email: string | null;
+  body: string;
+  created_at: string;
+}
+
+const MAX_NOTES = 500;
+const MAX_ACTIVITY = 500;
+
+/** A client's notes, newest first. */
+export async function listNotes(signupId: string): Promise<SignupNote[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("signup_notes")
+    .select("*")
+    .eq("signup_id", signupId)
+    .order("created_at", { ascending: false })
+    .limit(MAX_NOTES);
+  if (error) throw new Error(`Could not load notes for ${signupId}: ${error.message}`);
+  return (data ?? []) as SignupNote[];
+}
+
+/** A client's history, newest first. */
+export async function listActivity(signupId: string): Promise<ActivityEntry[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("signup_activity")
+    .select("*")
+    .eq("signup_id", signupId)
+    .order("created_at", { ascending: false })
+    .limit(MAX_ACTIVITY);
+  if (error) throw new Error(`Could not load history for ${signupId}: ${error.message}`);
+  return (data ?? []) as ActivityEntry[];
 }
 
 // ---------------------------------------------------------------------------

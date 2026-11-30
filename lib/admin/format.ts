@@ -45,6 +45,35 @@ export function ymdInNewYork(value: string | Date): string {
   return ymdFmt.format(toDate(value));
 }
 
+/** Today's date in New York, "2026-11-27". */
+export function todayInNewYork(now: Date = new Date()): string {
+  return ymdInNewYork(now);
+}
+
+const YMD = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** True for a real calendar date written as YYYY-MM-DD. */
+export function isYmd(value: string): boolean {
+  const m = YMD.exec(value);
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+
+const hourFmt = new Intl.DateTimeFormat("en-US", { timeZone: ADMIN_TIME_ZONE, hour: "numeric", hourCycle: "h23" });
+
+/** Midnight at the start of a New York date (YYYY-MM-DD), as an instant. Handles EST and EDT. */
+export function startOfDayInNewYork(ymd: string): Date {
+  const m = YMD.exec(ymd);
+  if (!m) throw new Error(`Not a date: ${ymd}`);
+  // New York is UTC-5 (EST) or UTC-4 (EDT): midnight there is 04:00 or 05:00 UTC.
+  for (const offset of [5, 4]) {
+    const candidate = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], offset));
+    if (ymdInNewYork(candidate) === ymd && Number(hourFmt.format(candidate)) === 0) return candidate;
+  }
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], 5));
+}
+
 /** "just now", "5m ago", "3h ago", "2d ago", then the date. */
 export function timeAgo(value: string | Date, now: Date = new Date()): string {
   const seconds = Math.round((now.getTime() - toDate(value).getTime()) / 1000);

@@ -50,3 +50,29 @@ export function billingKey(row: Pick<SignupRow, "status" | "created_at">, now: D
 export function campaignStatus(row: Pick<SignupRow, "campaign_status">): CampaignStatus {
   return row.campaign_status in CAMPAIGN ? row.campaign_status : "not_started";
 }
+
+/**
+ * The client pays first: these campaign statuses need billing 'active'.
+ * Enforced by the admin actions (and in the database update itself).
+ */
+export const PAID_ONLY_CAMPAIGN_STATUSES: readonly CampaignStatus[] = ["ready", "live"];
+
+export function requiresActiveBilling(status: CampaignStatus): boolean {
+  return PAID_ONLY_CAMPAIGN_STATUSES.includes(status);
+}
+
+/** A cancellation is scheduled and hasn't happened yet (billing still active or past due). */
+export function cancelScheduled(
+  row: Pick<SignupRow, "status" | "cancel_effective_at">,
+  now: Date = new Date(),
+): boolean {
+  return (
+    (row.status === "active" || row.status === "past_due") &&
+    Boolean(row.cancel_effective_at && new Date(row.cancel_effective_at).getTime() > now.getTime())
+  );
+}
+
+export const BILLING_NOT_ACTIVE = "Billing isn't active. The client pays first.";
+
+/** Longest internal note an admin can save. */
+export const NOTE_MAX_LENGTH = 5000;

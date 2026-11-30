@@ -1,4 +1,6 @@
 import Stripe from "stripe";
+import { logActivity } from "@/lib/admin/activity";
+import { cancellationOf, isAdminRequest, sameInstant } from "@/lib/admin/cancellation";
 import {
   sendPaymentFailedEmails,
   sendPaymentRecoveredEmails,
@@ -17,6 +19,10 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
  * "streaming_signup" is acknowledged with a 200 and otherwise ignored.
  *
  * Not rate limited: Stripe must always be able to reach it.
+ *
+ * Idempotency: every handler updates conditionally and only logs history or
+ * sends email when its update actually changed a row, so Stripe retries and
+ * duplicate deliveries never create a second history entry.
  */
 
 const ok = () => Response.json({ received: true });
@@ -52,6 +58,9 @@ export async function POST(request: Request) {
         break;
       case "customer.subscription.deleted":
         await onSubscriptionDeleted(event.data.object);
+        break;
+      case "customer.subscription.updated":
+        await onSubscriptionUpdated(event);
         break;
       case "invoice.payment_failed":
         await onPaymentFailed(event.data.object);
@@ -108,6 +117,9 @@ async function onCheckoutPaid(session: Stripe.Checkout.Session, eventId: string)
   if (error) throw new Error(`Could not activate signup ${signupId}: ${error.message}`);
 
   const row = (data as SignupRow[] | null)?.[0];
+  if (row) {
+    await logActivity(row.id, "stripe", "payment_succeeded", { amount_cents: session.amount_total ?? null });
+  }
   if (!row) {
     // Already active (a Stripe retry) or the row is gone. Check for the one
     // case that needs a human: a second, different subscription for one signup.
@@ -132,27 +144,48 @@ async function onCheckoutPaid(session: Stripe.Checkout.Session, eventId: string)
   }
 }
 
+/** The signup on one of our subscriptions, matched by subscription id (and signup id when the metadata has one). */
+async function signupForSubscription(subscription: Stripe.Subscription): Promise<SignupRow | null> {
+  let query = getSupabaseAdmin().from("streaming_signups").select("*").eq("stripe_subscription_id", subscription.id);
+  const signupId = subscription.metadata.signup_id;
+  if (isSignupId(signupId)) query = query.eq("id", signupId);
+  const { data, error } = await query.limit(1);
+  if (error) throw new Error(`Could not look up signup for ${subscription.id}: ${error.message}`);
+  return (data as SignupRow[] | null)?.[0] ?? null;
+}
+
 /**
- * Subscription ended (canceled in the dashboard or after failed payments).
+ * Subscription ended (on its scheduled date, in the dashboard or after
+ * failed payments). Billing becomes 'canceled' and the campaign 'ended'.
  * Matches any status except 'canceled', so it works from 'active' and 'past_due'.
  */
 async function onSubscriptionDeleted(subscription: Stripe.Subscription) {
   if (!isOurs(subscription.metadata)) return;
 
-  let query = getSupabaseAdmin()
-    .from("streaming_signups")
-    .update({ status: "canceled" })
-    .eq("stripe_subscription_id", subscription.id)
-    .neq("status", "canceled");
-  const signupId = subscription.metadata.signup_id;
-  if (isSignupId(signupId)) query = query.eq("id", signupId);
+  // Read first only to record what the campaign was; the update below is
+  // what decides whether anything changed.
+  const before = await signupForSubscription(subscription);
+  if (!before || before.status === "canceled") return;
 
-  const { data, error } = await query.select("*");
+  // cancel_effective_at becomes the actual end, so a cancellation that was
+  // scheduled for later (then ended early in Stripe) never shows as upcoming.
+  const endedAt = new Date((subscription.ended_at ?? subscription.canceled_at ?? Math.floor(Date.now() / 1000)) * 1000).toISOString();
+  const { data, error } = await getSupabaseAdmin()
+    .from("streaming_signups")
+    .update({ status: "canceled", campaign_status: "ended", cancel_effective_at: endedAt })
+    .eq("id", before.id)
+    .eq("stripe_subscription_id", subscription.id)
+    .neq("status", "canceled")
+    .select("*");
   if (error) throw new Error(`Could not cancel signup for ${subscription.id}: ${error.message}`);
 
   const row = (data as SignupRow[] | null)?.[0];
-  // Nothing changed: already canceled (a retry) or no matching signup.
+  // Nothing changed: already canceled (a retry or a duplicate delivery).
   if (!row) return;
+
+  await logActivity(row.id, "stripe", "subscription_canceled", {
+    campaign_from: before.campaign_status !== "ended" ? before.campaign_status : null,
+  });
 
   try {
     await sendSubscriptionCanceledNotice({
@@ -164,6 +197,51 @@ async function onSubscriptionDeleted(subscription: Stripe.Subscription) {
     });
   } catch (err) {
     console.error(`[stripe-webhook] Signup ${row.id} is canceled, but the admin notice failed:`, err);
+  }
+}
+
+/**
+ * Keeps a scheduled cancellation in sync when it's changed directly in
+ * Stripe (set, moved or removed). Every other kind of subscription update is
+ * ignored.
+ *
+ * Changes the admin made itself arrive here too. Those carry our idempotency
+ * key: the row is still synced (in case the admin's own save failed) but not
+ * logged, because the admin action already logged it.
+ */
+async function onSubscriptionUpdated(event: Stripe.CustomerSubscriptionUpdatedEvent) {
+  const subscription = event.data.object;
+  if (!isOurs(subscription.metadata)) return;
+  const previous = event.data.previous_attributes ?? {};
+  if (!("cancel_at_period_end" in previous) && !("cancel_at" in previous)) return;
+
+  const row = await signupForSubscription(subscription);
+  if (!row || row.status === "canceled") return;
+
+  const { scheduled, effectiveAt } = cancellationOf(subscription);
+  const target = scheduled ? (effectiveAt?.toISOString() ?? null) : null;
+  // Compare with the row: a retry, or the admin's own change, matches already.
+  if (sameInstant(row.cancel_effective_at, target)) return;
+
+  const changes = {
+    cancel_effective_at: target,
+    cancel_requested_at: target ? (row.cancel_requested_at ?? new Date().toISOString()) : null,
+  };
+  // Only if the row is exactly as we read it, so two deliveries can't both apply.
+  const { data, error } = await getSupabaseAdmin()
+    .from("streaming_signups")
+    .update(changes)
+    .eq("id", row.id)
+    .eq("updated_at", row.updated_at)
+    .select("id");
+  if (error) throw new Error(`Could not sync cancellation for ${subscription.id}: ${error.message}`);
+  if (!data?.length) {
+    // Changed underneath us. Fail so Stripe retries and we compare again.
+    throw new Error(`Signup ${row.id} changed while syncing ${subscription.id}'s cancellation. Retrying.`);
+  }
+
+  if (!isAdminRequest(event)) {
+    await logActivity(row.id, "stripe", "cancellation_changed_in_stripe", { scheduled, effective_at: target });
   }
 }
 
@@ -233,6 +311,9 @@ async function onPaymentFailed(invoice: Stripe.Invoice) {
     last_payment_failed_at: new Date().toISOString(),
   });
 
+  if (row) {
+    await logActivity(row.id, "stripe", "payment_failed", { amount_cents: invoice.amount_due, invoice_id: invoice.id ?? null });
+  }
   if (!row) {
     // Not a first failure on an active plan: a later retry on a past_due row,
     // a failed first payment during checkout, or a canceled plan. Log only.
@@ -276,6 +357,8 @@ async function onInvoicePaid(invoice: Stripe.Invoice) {
   const row = await moveStatus(ref, "past_due", { status: "active" });
   // Normal renewal on an active plan (or a repeat of this event): nothing to do.
   if (!row) return;
+
+  await logActivity(row.id, "stripe", "payment_recovered", { amount_cents: invoice.amount_paid, invoice_id: invoice.id ?? null });
 
   try {
     await sendPaymentRecoveredEmails(row, {

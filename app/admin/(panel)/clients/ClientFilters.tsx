@@ -42,7 +42,7 @@ export function ClientFilters({ query, filtered }: { query: ClientsQuery; filter
             type="search"
             name="q"
             defaultValue={query.q}
-            placeholder="Search business, contact or email"
+            placeholder="Search business, contact, email or phone"
             aria-label="Search clients"
             maxLength={100}
             className={`${inputClass} pl-9`}

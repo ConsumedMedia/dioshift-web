@@ -63,4 +63,49 @@ export const adminIcons = {
       <path d="m9 5 7 7-7 7" />
     </Icon>
   ),
+  external: (
+    <Icon>
+      <path d="M14 4.5h5.5V10M19.5 4.5 11 13" />
+      <path d="M17 14v4.5a1 1 0 0 1-1 1H5.5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1H10" />
+    </Icon>
+  ),
+  warning: (
+    <Icon>
+      <path d="M12 4 2.8 19.5h18.4L12 4Z" />
+      <path d="M12 10v4.2M12 17.1v.1" />
+    </Icon>
+  ),
+  expand: (
+    <Icon>
+      <path d="m6 9 6 6 6-6" />
+    </Icon>
+  ),
+  copy: (
+    <Icon>
+      <rect x="8.5" y="8.5" width="11" height="11" rx="2" />
+      <path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5" />
+    </Icon>
+  ),
+  close: (
+    <Icon>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </Icon>
+  ),
+  phone: (
+    <Icon>
+      <path d="M8.2 4.5H5.6a1.1 1.1 0 0 0-1.1 1.2c.6 7.4 6.4 13.2 13.8 13.8a1.1 1.1 0 0 0 1.2-1.1v-2.6a1 1 0 0 0-.8-1l-3-.7a1 1 0 0 0-1 .3l-1.3 1.4a11 11 0 0 1-5.4-5.4l1.4-1.3a1 1 0 0 0 .3-1l-.7-3a1 1 0 0 0-1-.8Z" />
+    </Icon>
+  ),
+  mail: (
+    <Icon>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3.5 6.5 8.5 6.5 8.5-6.5" />
+    </Icon>
+  ),
+  quickView: (
+    <Icon>
+      <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+      <path d="M14 4.5v15M16.5 8.5h1.5M16.5 11.5h1.5" />
+    </Icon>
+  ),
 };

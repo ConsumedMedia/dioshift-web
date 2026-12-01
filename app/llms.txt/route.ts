@@ -2,6 +2,7 @@ import { FAQ_GROUPS } from "@/lib/faq";
 import { PUBLISHED_INDUSTRIES, industryPath } from "@/lib/industries";
 import { CPM, PACKAGES, POPULAR_PACKAGE, formatImpressions, formatPrice } from "@/lib/packages";
 import { absoluteUrl, formatAddress, siteConfig } from "@/lib/site-config";
+import { AVAILABLE_TARGETING } from "@/lib/targeting";
 
 /*
  * /llms.txt: a plain-language summary of Dioshift for AI assistants and
@@ -34,6 +35,11 @@ function buildLlmsTxt(): string {
     .map((i) => `- ${i.question} ${i.answer}`)
     .join("\n");
 
+  // Only options marked available in lib/targeting.ts.
+  const targeting = AVAILABLE_TARGETING.map(
+    (g) => `- ${g.label}: ${g.description} Options: ${g.options.map((o) => o.label).join(", ")}.`,
+  ).join("\n");
+
   const industryPages = PUBLISHED_INDUSTRIES.map(
     (i) => `- [Streaming TV for ${i.name}](${absoluteUrl(industryPath(i.slug))}): ${i.shortDescription}`,
   ).join("\n");
@@ -47,11 +53,17 @@ function buildLlmsTxt(): string {
 
   return `# ${name}
 
-> ${name} (${legalName}) sells streaming TV advertising to local businesses. We run a business's :30 commercial inside streaming apps on smart TVs and streaming devices, targeted to the households in its area, on simple monthly plans with guaranteed impressions and no long-term contract. Based in ${siteConfig.address.addressLocality}, Ohio, serving the Columbus, Ohio metro area and Ohio.
+> ${name} (${legalName}) sells streaming TV advertising to local businesses. We run a business's :30 commercial inside streaming apps on smart TVs and streaming devices, targeted to the right people in its area, on simple monthly plans with guaranteed impressions and no long-term contract. Based in ${siteConfig.address.addressLocality}, Ohio, serving the Columbus, Ohio metro area and Ohio.
 
 ## Who it's for
 
-Local business owners who want to be on TV without buying airtime for a whole market or hiring a media buyer. Ads are targeted by location (zip codes, cities, counties or a radius), age range and interests.
+Local business owners who want to be on TV without buying airtime for a whole market or hiring a media buyer. Ads reach the right people in the right places: targeted by who sees them (demographics and interests) and where (location), in any mix.
+
+## Targeting options
+
+${targeting}
+
+Targeting uses our ad partners' audience data, so not every viewer will match every detail.
 
 ## Plans and prices
 

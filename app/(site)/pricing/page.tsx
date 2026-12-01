@@ -27,8 +27,8 @@ export const metadata: Metadata = pageMetadata({
 const included = [
   { title: "Campaign setup", body: "We build and launch your campaign. You don't touch an ad platform." },
   {
-    title: "Targeting by location, age and interests",
-    body: "Zip codes, cities, counties or a radius, narrowed to the customers you want.",
+    title: "Targeting by location, age, household income and interests",
+    body: "Reach the kind of people who buy from you, inside the ZIP codes, cities, counties or radius you serve.",
   },
   {
     title: "Commercial review",

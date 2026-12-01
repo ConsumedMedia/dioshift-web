@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { AudienceTargeting } from "@/components/visuals/AudienceTargeting";
 import { TargetingMap } from "@/components/visuals/TargetingMap";
 import type { FaqGroup } from "@/lib/faq";
 import { pageMetadata } from "@/lib/metadata";
@@ -18,7 +19,7 @@ import { localServiceJsonLd } from "@/lib/structured-data";
 
 const PATH = "/columbus-streaming-tv-advertising";
 const DESCRIPTION =
-  "Streaming TV ads for Columbus businesses, targeted down to the zip codes you serve across Central Ohio. Local team, prices on the page, no contract.";
+  "Streaming TV ads for Columbus businesses, aimed at the right people in the ZIP codes you serve across Central Ohio. Local team, no contract.";
 
 export const metadata: Metadata = pageMetadata({
   title: "Streaming TV Advertising in Columbus, Ohio",
@@ -27,6 +28,9 @@ export const metadata: Metadata = pageMetadata({
 });
 
 const { min, max } = getPackageRange();
+
+/** The "who" example under the map. */
+const COLUMBUS_AUDIENCE = ["In Franklin and Delaware counties", "Ages 25 to 54", "Interested in dining out"];
 
 const COUNTIES = ["Franklin", "Delaware", "Licking", "Fairfield", "Union", "Madison", "Pickaway"];
 
@@ -52,8 +56,12 @@ const localReasons = [
     body: "Dublin and Canal Winchester are different drives, and different customers. We're based here, so we set up your targeting the way you'd describe your own service area.",
   },
   {
-    title: "Down to the zip codes you serve",
-    body: "Target the exact zip codes, cities or counties you work in, or a radius around your shop. Nothing wasted on the far side of the metro.",
+    title: "Down to the ZIP codes you serve",
+    body: "Target the exact ZIP codes, cities or counties you work in, or a radius around your shop. Nothing wasted on the far side of the metro.",
+  },
+  {
+    title: "Beyond ZIP codes, to who your customers are",
+    body: "Local targeting goes beyond ZIP codes. Inside your area, we aim your ad by age, household income and interests, so it reaches the kind of people who already buy from you.",
   },
   {
     title: "You can reach us directly",
@@ -144,7 +152,10 @@ export default function ColumbusPage() {
               ))}
             </ul>
           </div>
-          <TargetingMap size="lg" />
+          <div className="space-y-10">
+            <TargetingMap size="lg" />
+            <AudienceTargeting chips={COLUMBUS_AUDIENCE} />
+          </div>
         </div>
       </Section>
 
@@ -152,7 +163,7 @@ export default function ColumbusPage() {
         <SectionHeading
           eyebrow="Areas we target"
           title="All across Central Ohio."
-          subtitle="Pick a whole county, a few communities or just the zip codes around your shop."
+          subtitle="Pick a whole county, a few communities or just the ZIP codes around your shop. Then narrow it to the people you want."
         />
 
         <div className="mt-12 grid gap-4 lg:grid-cols-[1fr_1.6fr]">

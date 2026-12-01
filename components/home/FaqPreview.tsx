@@ -10,6 +10,7 @@ const PREVIEW_IDS = [
   "worth-it-for-small-business",
   "do-i-need-a-big-budget",
   "target-local-area",
+  "interest-targeting",
   "impression-guarantee",
   "how-do-i-cancel",
 ] as const;

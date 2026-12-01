@@ -12,7 +12,7 @@ import { breadcrumbJsonLd } from "@/lib/structured-data";
 export const metadata: Metadata = pageMetadata({
   title: "Streaming TV Advertising FAQ",
   description:
-    "Answers for business owners about streaming TV ads: where your ad runs, local targeting, pricing, billing, cancellation and commercial specs.",
+    "Answers for business owners about streaming TV ads: where your ad runs, targeting by area and interests, pricing, billing, cancellation and commercial specs.",
   path: "/faq",
 });
 

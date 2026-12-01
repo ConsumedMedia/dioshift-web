@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
+import { AudienceTargeting } from "@/components/visuals/AudienceTargeting";
 import {
   PUBLISHED_INDUSTRIES,
   getPublishedIndustry,
@@ -19,6 +20,13 @@ import {
 import { pageMetadata } from "@/lib/metadata";
 import { formatImpressions, formatPrice, getPackageById, type PackageId } from "@/lib/packages";
 import { industryServiceJsonLd } from "@/lib/structured-data";
+import { getTargetingGroup, listToText, suggestedInterests } from "@/lib/targeting";
+
+/** "age range, gender and household income", from the available demographics. */
+const demographics = getTargetingGroup("demographics");
+const demographicsText = demographics
+  ? listToText(demographics.options.map((o) => o.label.toLowerCase()))
+  : null;
 
 /*
  * One page per published industry in lib/industries.ts. Only published slugs
@@ -143,20 +151,57 @@ function WhyItFits({ industry }: SectionProps) {
 }
 
 function Targeting({ industry }: SectionProps) {
-  const { targeting, targetingIntro } = industry.content;
+  const { targeting, targetingIntro, signupCategory, audienceExample } = industry.content;
+  const interests = suggestedInterests(signupCategory);
   return (
     <Section className="border-y border-border bg-surface/40">
-      <SectionHeading eyebrow="Who to target" title="Example targeting setups." subtitle={targetingIntro} />
-      <ul className="mt-14 grid gap-4 lg:grid-cols-3">
+      <SectionHeading
+        eyebrow="Who to target"
+        title="The right people, in the right places."
+        subtitle={targetingIntro}
+      />
+
+      <div className="mt-14 grid gap-4 lg:grid-cols-2">
+        <Card className="flex h-full flex-col">
+          <h3 className="font-display text-lg font-semibold">Interests to start with</h3>
+          <p className="mt-2 text-[15px] leading-relaxed text-text-dim">
+            People who are into these things are a good fit for {industry.name.toLowerCase()}.
+            Pick any of them on the signup form, or tell us your own.
+          </p>
+          <ul className="mt-5 flex flex-wrap gap-2" aria-label="Suggested interests">
+            {interests.map((interest) => (
+              <li
+                key={interest}
+                className="rounded-full border border-accent/30 bg-accent/[0.08] px-3 py-1.5 text-sm font-medium text-text"
+              >
+                {interest}
+              </li>
+            ))}
+          </ul>
+          {demographicsText && (
+            <div className="mt-auto pt-6">
+              <p className="border-t border-border pt-4 text-sm leading-relaxed text-text-dim">
+                Layer on {demographicsText} to sharpen who sees it, all inside the area you serve.
+              </p>
+            </div>
+          )}
+        </Card>
+        <Card className="flex h-full items-center">
+          <AudienceTargeting chips={audienceExample} />
+        </Card>
+      </div>
+
+      <h3 className="mt-14 text-center font-display text-xl font-semibold">Example targeting setups</h3>
+      <ul className="mt-8 grid gap-4 lg:grid-cols-3">
         {targeting.map((setup) => (
           <li key={setup.name}>
             <Card className="flex h-full flex-col">
-              <h3 className="font-display text-lg font-semibold">{setup.name}</h3>
+              <h4 className="font-display text-lg font-semibold">{setup.name}</h4>
               <dl className="mt-5 space-y-4 text-[15px]">
                 {[
-                  { label: "Location", value: setup.location },
-                  { label: "Age range", value: setup.ageRange },
                   { label: "Interests", value: setup.interests },
+                  { label: "Age range", value: setup.ageRange },
+                  { label: "Location", value: setup.location },
                 ].map((row) => (
                   <div key={row.label}>
                     <dt className="text-xs font-medium uppercase tracking-wider text-text-muted">

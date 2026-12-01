@@ -9,7 +9,8 @@ export type StepperStep = {
   body: ReactNode;
   /** Extra content under the body, inside the card. */
   extra?: ReactNode;
-  visual: StepVisualKind;
+  /** The small visual beside the text. Leave out for a full-width card (put visuals in `extra`). */
+  visual?: StepVisualKind;
 };
 
 /**
@@ -46,15 +47,22 @@ export function HowItWorksStepper({ steps, className }: { steps: StepperStep[]; 
               )}
             </div>
 
-            <Card className="grid min-w-0 flex-1 gap-6 md:grid-cols-[minmax(0,1fr)_260px] md:items-center md:gap-8">
+            <Card
+              className={cn(
+                "min-w-0 flex-1",
+                step.visual && "grid gap-6 md:grid-cols-[minmax(0,1fr)_260px] md:items-center md:gap-8",
+              )}
+            >
               <div className="min-w-0">
                 <h3 className="font-display text-xl font-semibold">{step.title}</h3>
                 <p className="mt-2 text-[15px] leading-relaxed text-text-dim">{step.body}</p>
                 {step.extra}
               </div>
-              <div className="min-w-0">
-                <StepVisual kind={step.visual} />
-              </div>
+              {step.visual && (
+                <div className="min-w-0">
+                  <StepVisual kind={step.visual} />
+                </div>
+              )}
             </Card>
           </InView>
         );

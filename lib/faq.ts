@@ -6,6 +6,11 @@ import {
   formatPrice,
   getPackageRange,
 } from "@/lib/packages";
+import { INTEREST_EXAMPLES, listToText, targetingGroupSummaries } from "@/lib/targeting";
+
+/** The honest caveat on audience data, used wherever we describe targeting. */
+const PARTNER_DATA_NOTE =
+  "Targeting uses our ad partners' audience data, so it leans your ad toward the right people, but not every viewer will match every detail.";
 
 export type FaqLink = { href: string; label: string };
 
@@ -70,14 +75,26 @@ export const FAQ_GROUPS: FaqGroup[] = [
         id: "target-local-area",
         question: "Can I target just my local area?",
         answer:
-          "Yes. That's the whole idea. Tell us your service area, whether that's a handful of zip codes, a city, a county or a radius around your business, and we target your ad to households there.",
+          "Yes. That's the whole idea. Tell us your service area, whether that's a handful of zip codes, a city, a county or a radius around your business, and we target your ad to households there. You can narrow it further by who sees it, like age range and interests.",
       },
       {
         id: "audience-targeting",
         question: "What kind of audience targeting is available?",
-        answer:
-          "Location, age range and interests. For example: adults 35 to 64, within 15 miles of your shop, who are interested in home improvement. Tell us who your best customers are on the signup form and we'll set it up.",
+        answer: `You can target by who sees your ad and where, in any mix. ${targetingGroupSummaries()
+          .map((g) => `${g.label}: ${g.text}.`)
+          .join(" ")} For example: adults 35 to 64, within 15 miles of your shop, who are interested in home improvement. Tell us who your best customers are on the signup form and we'll set it up. ${PARTNER_DATA_NOTE}`,
       },
+      ...(INTEREST_EXAMPLES.length
+        ? [
+            {
+              id: "interest-targeting",
+              question: "Can I target people based on what they're interested in?",
+              answer: `Yes. You can aim your ad at people interested in things like ${listToText(
+                INTEREST_EXAMPLES.slice(0, 6).map((i) => i.toLowerCase()),
+              )}. On the signup form we suggest interests that fit your kind of business, and you can add your own. ${PARTNER_DATA_NOTE}`,
+            },
+          ]
+        : []),
     ],
   },
   {

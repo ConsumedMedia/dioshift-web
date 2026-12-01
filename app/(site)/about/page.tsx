@@ -99,7 +99,8 @@ export default function AboutPage() {
             you couldn&apos;t change. Plenty of business owners took one look and walked away.
           </p>
           <p>
-            Streaming changed that. Ads can now go to the specific households a business serves.
+            Streaming changed that. Ads can now go to the specific people a business serves: the right
+            ages and interests, in the right neighborhoods.
             A roofer in Grove City or a dentist in Westerville can be on TV without paying to reach
             the whole market.
           </p>

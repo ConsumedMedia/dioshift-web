@@ -24,6 +24,7 @@ export const BUSINESS_CATEGORIES = [
   "Professional Services",
   "Other",
 ] as const;
+export type BusinessCategory = (typeof BUSINESS_CATEGORIES)[number];
 
 export const SERVICE_AREA_TYPES = ["radius", "zip_codes", "cities", "counties"] as const;
 export type ServiceAreaType = (typeof SERVICE_AREA_TYPES)[number];
@@ -278,13 +279,13 @@ export const STEP_FIELDS: readonly (readonly SignupField[])[] = [
     "businessZip",
   ],
   [
-    "serviceAreaType",
-    "radiusMiles",
-    "serviceAreaDetails",
+    "targetInterests",
     "targetAgeRanges",
     "targetGender",
     "targetHouseholdIncome",
-    "targetInterests",
+    "serviceAreaType",
+    "radiusMiles",
+    "serviceAreaDetails",
     "preferredStart",
   ],
   ["creativeStatus", "creativeLink", "creativeSpecsConfirmed", "creativeNotes", "additionalNotes"],

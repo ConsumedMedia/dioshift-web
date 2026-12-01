@@ -55,7 +55,7 @@ export function siteJsonLd() {
         ...businessDetails(),
         image: SHARE_IMAGE_URL,
         description:
-          "Streaming TV advertising for local businesses. We run your commercial on smart TVs and streaming apps, targeted to your area.",
+          "Streaming TV advertising for local businesses. We run your commercial on smart TVs and streaming apps, targeted to your area and the customers you want.",
         priceRange: `${formatPrice(min.monthlyPrice)} to ${formatPrice(max.monthlyPrice)} per month`,
         parentOrganization: { "@id": ORGANIZATION_ID },
       },
@@ -80,7 +80,7 @@ export function serviceJsonLd() {
     name: "Streaming TV advertising",
     serviceType: "Streaming TV advertising",
     description:
-      "Your :30 commercial runs full screen inside streaming apps on smart TVs and streaming devices, targeted to households in your area. Monthly plans with guaranteed impressions and no long-term contract.",
+      "Your :30 commercial runs full screen inside streaming apps on smart TVs and streaming devices, targeted by location, age, household income and interests. Monthly plans with guaranteed impressions and no long-term contract.",
     url: siteConfig.url,
     provider: { "@id": ORGANIZATION_ID },
     areaServed: areaServed(),

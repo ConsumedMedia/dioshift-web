@@ -45,10 +45,10 @@ const ROWS: ComparisonRow[] = [
     localTv: { text: "Often required" },
   },
   {
-    label: "Target by zip code or radius",
+    label: "Target by location and interests",
     dioshift: { text: "Yes", mark: "yes" },
-    selfServe: { text: "Yes" },
-    localTv: { text: "Usually the whole market", mark: "no" },
+    selfServe: { text: "Yes, if you set it up" },
+    localTv: { text: "Usually the whole market, with audience by show type", mark: "no" },
   },
   {
     label: "Help with your commercial",

@@ -112,8 +112,8 @@ const devices = [
 const benefits = [
   {
     icon: icons.pin,
-    title: "Your area. Your audience.",
-    body: "Your ad shows to households in the places you serve. Narrow it further by audience so you reach people who could actually become customers.",
+    title: "The right people, in the right places.",
+    body: "Pick who sees your ad by age, household income and interests, then where by ZIP code, city or radius. You reach people likely to become customers, not just the right ZIP codes.",
   },
   {
     icon: icons.screen,
@@ -155,7 +155,7 @@ const steps: StepperStep[] = [
   },
   {
     title: "We target and launch",
-    body: "We set up your targeting, place your ad across streaming apps and devices, and get it running.",
+    body: "We aim your ad at the people you want, like adults 35 to 64 who are into home improvement, inside the area you serve. Then we place it across streaming apps and get it running.",
     visual: "target",
   },
 ];
@@ -245,8 +245,8 @@ function WhatIsStreaming() {
           </p>
           <p>
             With cable or broadcast, you pay to reach everyone in range, whether they could ever be
-            a customer or not. Streaming works differently. Your ad shows to households in the area
-            you serve, and nobody else.
+            a customer or not. Streaming works differently. You choose who sees your ad, by age,
+            income and interests, and where, down to the ZIP codes you serve.
           </p>
           <p className="text-sm text-text-muted">
             You might hear it called CTV (connected TV) or OTT. Same idea.
@@ -334,7 +334,7 @@ function HowItWorks() {
       <SectionHeading
         eyebrow="How it works"
         title="Three steps. Then you're on TV."
-        subtitle="We handle the targeting and placement. You run your business."
+        subtitle="Tell us who your customers are and where they live. We handle the targeting and placement. You run your business."
       />
       <HowItWorksStepper steps={steps} className="mx-auto mt-14 max-w-4xl" />
       <div className="mt-10 text-center">

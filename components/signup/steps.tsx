@@ -24,6 +24,7 @@ import {
   choiceClass,
   inputClass,
 } from "./fields";
+import { hasInterest, suggestedInterests, toggleInterest } from "@/lib/targeting";
 import type { FormValues, StepProps } from "./form-state";
 
 // ---------------------------------------------------------------------------
@@ -288,38 +289,7 @@ export function AudienceStep({ values, set, errorFor, blur }: StepProps) {
 
   return (
     <div className="space-y-8">
-      <div className="space-y-4">
-        <Fieldset id="serviceAreaType-group" legend="Where are your customers?" required error={errorFor("serviceAreaType")}>
-          <Segmented
-            name="serviceAreaType"
-            columns="grid-cols-2 sm:grid-cols-4"
-            options={SERVICE_AREA_OPTIONS}
-            value={areaType}
-            onChange={(v) => set("serviceAreaType", v)}
-            error={errorFor("serviceAreaType")}
-          />
-        </Fieldset>
-
-        {areaType === "radius" ? (
-          <TextField
-            id="radiusMiles" label="How many miles around your business?" required
-            type="number" inputMode="numeric" min={RADIUS_MIN} max={RADIUS_MAX} step={1} suffix="miles"
-            className="sm:max-w-xs"
-            hint={`Up to ${RADIUS_MAX} miles, centered on your business location.`}
-            value={values.radiusMiles} onValueChange={(v) => set("radiusMiles", v)}
-            onBlur={blur("radiusMiles")} error={errorFor("radiusMiles")}
-          />
-        ) : (
-          <TextAreaField
-            key={areaType}
-            id="serviceAreaDetails" label={AREA_DETAILS[areaType].label} required maxLength={1000}
-            placeholder={AREA_DETAILS[areaType].placeholder}
-            hint="Separate each one with a comma."
-            value={values.serviceAreaDetails} onValueChange={(v) => set("serviceAreaDetails", v)}
-            onBlur={blur("serviceAreaDetails")} error={errorFor("serviceAreaDetails")}
-          />
-        )}
-      </div>
+      <InterestPicker values={values} set={set} errorFor={errorFor} blur={blur} />
 
       <Fieldset
         id="targetAgeRanges-group"
@@ -358,15 +328,7 @@ export function AudienceStep({ values, set, errorFor, blur }: StepProps) {
                   aria-invalid={ageError ? true : undefined}
                   className="sr-only"
                 />
-                {checked && (
-                  <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden className="-ml-1 size-3.5 text-accent-soft">
-                    <path
-                      fillRule="evenodd"
-                      d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                )}
+                {checked && <CheckMark />}
                 {range}
               </label>
             );
@@ -374,7 +336,7 @@ export function AudienceStep({ values, set, errorFor, blur }: StepProps) {
         </div>
       </Fieldset>
 
-      <Fieldset id="targetGender-group" legend="Who to reach" required error={errorFor("targetGender")}>
+      <Fieldset id="targetGender-group" legend="Gender" required error={errorFor("targetGender")}>
         <Segmented
           name="targetGender"
           columns="grid-cols-3 sm:max-w-sm"
@@ -392,15 +354,121 @@ export function AudienceStep({ values, set, errorFor, blur }: StepProps) {
         onBlur={blur("targetHouseholdIncome")} error={errorFor("targetHouseholdIncome")}
       />
 
+      <div className="space-y-4">
+        <Fieldset id="serviceAreaType-group" legend="Where are your customers?" required error={errorFor("serviceAreaType")}>
+          <Segmented
+            name="serviceAreaType"
+            columns="grid-cols-2 sm:grid-cols-4"
+            options={SERVICE_AREA_OPTIONS}
+            value={areaType}
+            onChange={(v) => set("serviceAreaType", v)}
+            error={errorFor("serviceAreaType")}
+          />
+        </Fieldset>
+
+        {areaType === "radius" ? (
+          <TextField
+            id="radiusMiles" label="How many miles around your business?" required
+            type="number" inputMode="numeric" min={RADIUS_MIN} max={RADIUS_MAX} step={1} suffix="miles"
+            className="sm:max-w-xs"
+            hint={`Up to ${RADIUS_MAX} miles, centered on your business location.`}
+            value={values.radiusMiles} onValueChange={(v) => set("radiusMiles", v)}
+            onBlur={blur("radiusMiles")} error={errorFor("radiusMiles")}
+          />
+        ) : (
+          <TextAreaField
+            key={areaType}
+            id="serviceAreaDetails" label={AREA_DETAILS[areaType].label} required maxLength={1000}
+            placeholder={AREA_DETAILS[areaType].placeholder}
+            hint="Separate each one with a comma."
+            value={values.serviceAreaDetails} onValueChange={(v) => set("serviceAreaDetails", v)}
+            onBlur={blur("serviceAreaDetails")} error={errorFor("serviceAreaDetails")}
+          />
+        )}
+      </div>
+
+      <StartDate values={values} set={set} errorFor={errorFor} blur={blur} />
+    </div>
+  );
+}
+
+function CheckMark() {
+  return (
+    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden className="-ml-1 size-3.5 text-accent-soft">
+      <path
+        fillRule="evenodd"
+        d="M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.6l7.3-7.3a1 1 0 0 1 1.4 0Z"
+        clipRule="evenodd"
+      />
+    </svg>
+  );
+}
+
+/** Most the interests field can hold (matches the schema's limit). */
+const INTERESTS_MAX = 1000;
+
+/**
+ * Suggested interests for the category picked in step 2, as toggle chips.
+ * Chips and the text box edit the same comma-separated `targetInterests`
+ * value, so what's saved is exactly what's in the box.
+ */
+function InterestPicker({ values, set, errorFor, blur }: StepProps) {
+  const suggestions = suggestedInterests(values.businessCategory);
+  const pickedFor =
+    values.businessCategory && values.businessCategory !== "Other"
+      ? `${values.businessCategory} businesses`
+      : "most local businesses";
+
+  const toggle = (interest: string) => {
+    const next = toggleInterest(values.targetInterests, interest);
+    if (next.length <= INTERESTS_MAX) set("targetInterests", next);
+  };
+
+  return (
+    <div>
+      <Fieldset
+        id="interestSuggestions"
+        legend="What are your best customers into?"
+        hint={`Popular picks for ${pickedFor}. Tap any that fit, or type your own below.`}
+      >
+        <ul className="flex flex-wrap gap-2">
+          {suggestions.map((interest) => {
+            const on = hasInterest(values.targetInterests, interest);
+            return (
+              <li key={interest}>
+                <button
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggle(interest)}
+                  className={cn(
+                    choiceClass(on),
+                    "inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium",
+                    "focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-bg focus-visible:outline-none",
+                  )}
+                >
+                  {on ? (
+                    <CheckMark />
+                  ) : (
+                    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden className="-ml-1 size-3.5 text-text-muted">
+                      <path d="M10 4a.75.75 0 0 1 .75.75v4.5h4.5a.75.75 0 0 1 0 1.5h-4.5v4.5a.75.75 0 0 1-1.5 0v-4.5h-4.5a.75.75 0 0 1 0-1.5h4.5v-4.5A.75.75 0 0 1 10 4Z" />
+                    </svg>
+                  )}
+                  {interest}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Fieldset>
+
       <TextAreaField
-        id="targetInterests" label="Interests" maxLength={1000}
+        id="targetInterests" label="Interests to target" maxLength={INTERESTS_MAX}
+        className="mt-4"
         placeholder="home improvement, outdoor living"
-        hint="What are your best customers into? We'll use this to fine-tune who sees your ad."
+        hint="Separate each one with a comma. We'll use these to match your ad to people like your customers."
         value={values.targetInterests} onValueChange={(v) => set("targetInterests", v)}
         onBlur={blur("targetInterests")} error={errorFor("targetInterests")}
       />
-
-      <StartDate values={values} set={set} errorFor={errorFor} blur={blur} />
     </div>
   );
 }
@@ -673,11 +741,11 @@ export function ReviewStep({
         title="Who to reach"
         onEdit={() => goTo(2)}
         rows={[
-          ["Area", areaSummary(values)],
+          ["Interests", opt(values.targetInterests)],
           ["Ages", values.targetAgeRanges.join(", ")],
           ["Gender", GENDER_OPTIONS.find((g) => g.value === values.targetGender)?.label ?? ""],
           ["Household income", values.targetHouseholdIncome || "Any"],
-          ["Interests", opt(values.targetInterests)],
+          ["Area", areaSummary(values)],
           ["Start", formatStart(values)],
         ]}
       />

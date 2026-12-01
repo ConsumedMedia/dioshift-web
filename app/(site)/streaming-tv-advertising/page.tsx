@@ -8,6 +8,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { PageHero } from "@/components/PageHero";
 import { Button } from "@/components/ui/Button";
 import { Section } from "@/components/ui/Section";
+import { AudienceTargeting } from "@/components/visuals/AudienceTargeting";
 import { TargetingMap } from "@/components/visuals/TargetingMap";
 import { industryPath, PUBLISHED_INDUSTRIES } from "@/lib/industries";
 import { contentCategories, devices } from "@/lib/inventory";
@@ -20,15 +21,16 @@ import {
   getPackageRange,
 } from "@/lib/packages";
 import { articleJsonLd } from "@/lib/structured-data";
+import { AVAILABLE_TARGETING, type TargetingGroup, type TargetingGroupId } from "@/lib/targeting";
 
 const PATH = "/streaming-tv-advertising";
 const HEADLINE = "Streaming TV advertising, explained for local businesses.";
 const DESCRIPTION =
-  "What streaming TV advertising is, how CTV and OTT differ, how targeting and impressions work, what it costs, and how to make a :30 spot that works.";
+  "What streaming TV advertising is, CTV vs. OTT, targeting by location, age and interests, how impressions work, what it costs, and how to make a :30 spot.";
 
 /** Update DATE_MODIFIED whenever the guide's content changes. */
 const DATE_PUBLISHED = "2026-11-27";
-const DATE_MODIFIED = "2026-11-27";
+const DATE_MODIFIED = "2026-12-01";
 
 export const metadata: Metadata = pageMetadata({
   title: "Streaming TV Advertising: A Plain-English Guide",
@@ -95,6 +97,83 @@ function Callout({ label, children }: { label: string; children: ReactNode }) {
 /** Industry links that only render for published industries. */
 function IndustryLink({ industry, children }: { industry?: { slug: string }; children: ReactNode }) {
   return industry ? <A href={industryPath(industry.slug)}>{children}</A> : <>{children}</>;
+}
+
+/* ---------- Targeting sub-sections, built from lib/targeting.ts ---------- */
+
+/** Example for the landscaper story in the interests sub-section. */
+const LANDSCAPER_CHIPS = ["Within 15 miles of Powell", "Ages 35 to 64", "Into gardening"];
+
+/** Extra copy and visuals after each group's options. */
+const TARGETING_EXTRAS: Partial<Record<TargetingGroupId, ReactNode>> = {
+  location: (
+    <>
+      <div className="mt-8 rounded-2xl border border-border bg-bg/60 px-4 py-6 sm:px-8">
+        <TargetingMap size="md" />
+      </div>
+      <P>
+        Location sets the boundary. There&apos;s no point reaching people you can&apos;t serve. If
+        you&apos;re in Central Ohio, our{" "}
+        <A href="/columbus-streaming-tv-advertising">Columbus page</A> lists the counties and
+        communities we target around the city.
+      </P>
+    </>
+  ),
+  demographics: (
+    <P>
+      Use the ages and incomes of your real customers, not a guess. A wider range reaches more
+      households. A narrower one focuses your budget on the people most likely to buy.
+    </P>
+  ),
+  interests: (
+    <>
+      <P>
+        Interests lean your ad toward people likely to care about what you sell, like home
+        improvement for a roofer or cars and trucks for a dealer. Our industry pages show example
+        setups for <IndustryLink industry={roofing}>roofing and home services</IndustryLink> and{" "}
+        <IndustryLink industry={auto}>auto dealers</IndustryLink>.
+      </P>
+      <P>
+        Put it all together. A landscaper in Powell might target the ZIP codes within 15 miles of
+        the shop, adults 35 to 64, who are into gardening. That&apos;s one campaign, set up once,
+        running all month.
+      </P>
+      <div className="mt-8 rounded-2xl border border-border bg-bg/60 px-4 py-6 sm:px-8">
+        <AudienceTargeting chips={LANDSCAPER_CHIPS} />
+      </div>
+    </>
+  ),
+};
+
+function TargetingGroupBlock({ group }: { group: TargetingGroup }) {
+  const asChips = group.id === "interests";
+  return (
+    <>
+      <H3>{group.label}</H3>
+      <P>{group.description}</P>
+      {asChips ? (
+        <ul className="mt-5 flex flex-wrap gap-2" aria-label={`${group.label} examples`}>
+          {group.options.map((o) => (
+            <li
+              key={o.label}
+              className="rounded-full border border-accent/30 bg-accent/[0.08] px-3 py-1 text-sm text-text"
+            >
+              {o.label}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Bullets
+          items={group.options.map((o) => (
+            <>
+              <strong className="font-semibold text-text">{o.label}.</strong> {o.detail}
+            </>
+          ))}
+        />
+      )}
+      {TARGETING_EXTRAS[group.id]}
+    </>
+  );
 }
 
 /* ---------- The guide ---------- */
@@ -226,61 +305,22 @@ const sections: GuideSection[] = [
     body: (
       <>
         <P>
-          Targeting is what makes streaming TV useful for a local business. There are three
-          pieces, and you can use any mix of them.
+          Targeting is what makes streaming TV useful for a local business. It answers two
+          questions: who sees your ad, and where. You reach the right people in the right places,
+          not just the right ZIP codes. Here&apos;s what you can target by, and you can use any mix
+          of it.
         </P>
-        <H3>Location</H3>
-        <P>This is the big one. You can target by:</P>
-        <Bullets
-          items={[
-            <>
-              <strong className="font-semibold text-text">Zip code.</strong> The exact
-              neighborhoods you serve.
-            </>,
-            <>
-              <strong className="font-semibold text-text">City.</strong> A whole town, like
-              Westerville or Grove City.
-            </>,
-            <>
-              <strong className="font-semibold text-text">County.</strong> Good for businesses
-              that cover a wide area.
-            </>,
-            <>
-              <strong className="font-semibold text-text">Radius.</strong> A set distance around
-              your shop, office or store.
-            </>,
-          ]}
-        />
-        <div className="mt-8 rounded-2xl border border-border bg-bg/60 px-4 py-6 sm:px-8">
-          <TargetingMap size="md" />
-        </div>
-        <P>
-          Start with location. There&apos;s no point reaching people you can&apos;t serve. If
-          you&apos;re in Central Ohio, our{" "}
-          <A href="/columbus-streaming-tv-advertising">Columbus page</A> lists the counties and
-          communities we target around the city.
-        </P>
-        <P>
-          For example, a landscaper in Powell might target the zip codes within 15 miles of the
-          shop, adults 35 to 64, interested in home and garden. That&apos;s one campaign, set up
-          once, running all month.
-        </P>
-        <H3>Age</H3>
-        <P>
-          You can narrow by age range, like adults 35 to 64. Use the ages of your real customers,
-          not a guess. A wider range reaches more households. A narrower one focuses your budget.
-        </P>
-        <H3>Interests</H3>
-        <P>
-          Interests let you lean toward households likely to care about what you sell, like home
-          improvement for a roofer or autos for a car dealer. Our industry pages show example
-          setups for <IndustryLink industry={roofing}>roofing and home services</IndustryLink> and{" "}
-          <IndustryLink industry={auto}>auto dealers</IndustryLink>.
-        </P>
+        {AVAILABLE_TARGETING.map((group) => (
+          <TargetingGroupBlock key={group.id} group={group} />
+        ))}
         <P>
           Every layer you add narrows the audience. That helps relevance, but go too narrow and
           your ad has fewer households to reach. We help you find the balance when we set up your
           campaign.
+        </P>
+        <P>
+          Targeting uses our ad partners&apos; audience data, so it&apos;s a strong lean toward
+          the people you want, not a guarantee that every viewer matches every detail.
         </P>
       </>
     ),

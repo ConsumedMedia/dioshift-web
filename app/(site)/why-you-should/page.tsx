@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
-import { TargetingMap } from "@/components/visuals/TargetingMap";
+import { WhoAndWhere } from "@/components/visuals/WhoAndWhere";
 import { CountUp } from "@/components/why/CountUp";
 import { ScreenComparison } from "@/components/why/ScreenComparison";
 import { SourceLine } from "@/components/why/SourceLine";
@@ -97,21 +97,18 @@ const reasonIcons = {
 
 const audienceStats: Stat[] = [streamingShareLatest, adSupportedViewers, cordCutters];
 
-const reasons: { icon: ReactNode; title: string; body: string; extra?: ReactNode }[] = [
+const reasons: { icon: ReactNode; title: string; body: string; extra?: ReactNode; className?: string }[] = [
+  {
+    icon: reasonIcons.area,
+    title: "Your area and your audience",
+    body: "Choose who sees your ad by age, household income and interests, then where by ZIP code, city, county or radius. You reach the people likely to become customers, in the places you serve, instead of paying for a whole market.",
+    extra: <WhoAndWhere className="mt-8" />,
+    className: "sm:col-span-2 lg:row-span-2",
+  },
   {
     icon: reasonIcons.attention,
     title: "Full attention",
     body: "Your commercial fills the screen during shows people chose to watch. Most streaming ads can't be skipped, so people see the whole spot.",
-  },
-  {
-    icon: reasonIcons.area,
-    title: "Only your area",
-    body: "Target by ZIP code, city, county or radius. You reach the households you can actually serve instead of paying for a whole market.",
-    extra: (
-      <div className="mx-auto mt-5 max-w-[210px]">
-        <TargetingMap size="sm" />
-      </div>
-    ),
   },
   {
     icon: reasonIcons.credibility,
@@ -132,6 +129,7 @@ const reasons: { icon: ReactNode; title: string; body: string; extra?: ReactNode
     icon: reasonIcons.search,
     title: "Your other marketing works harder",
     body: "A TV spot gives people a reason to look you up. It's common for a business on TV to see more visits to its website and Google listing.",
+    className: "sm:col-span-2 lg:col-span-1",
   },
 ];
 
@@ -372,7 +370,7 @@ function Reasons() {
       />
       <ul className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {reasons.map((r) => (
-          <li key={r.title}>
+          <li key={r.title} className={r.className}>
             <Card className="h-full transition-colors hover:border-border-bright">
               <span className="flex size-10 items-center justify-center rounded-xl border border-accent/25 bg-accent-glow text-accent-soft">
                 {r.icon}

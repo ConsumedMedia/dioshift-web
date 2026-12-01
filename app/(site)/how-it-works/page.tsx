@@ -8,9 +8,11 @@ import { Card } from "@/components/ui/Card";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { HowItWorksStepper, type StepperStep } from "@/components/visuals/HowItWorksStepper";
+import { WhoAndWhere } from "@/components/visuals/WhoAndWhere";
 import { pageMetadata } from "@/lib/metadata";
 import { JsonLd } from "@/components/JsonLd";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
+import { getTargetingGroup, type TargetingGroup } from "@/lib/targeting";
 import {
   POPULAR_PACKAGE,
   formatImpressions,
@@ -21,12 +23,17 @@ import {
 export const metadata: Metadata = pageMetadata({
   title: "How Streaming TV Ads Work",
   description:
-    "Pick a monthly plan, tell us who to reach, send your :30 commercial, and we launch it. See how Dioshift gets local businesses on streaming TV.",
+    "Pick a plan, tell us who to reach by interests, age and area, send your :30 commercial, and we launch it. See how Dioshift gets you on streaming TV.",
   path: "/how-it-works",
 });
 
 const { min, max } = getPackageRange();
 const popularImpressions = formatImpressions(POPULAR_PACKAGE.impressions);
+
+/** Available targeting groups, who before where. */
+const WHO_FIRST = (["interests", "demographics", "location"] as const)
+  .map((id) => getTargetingGroup(id))
+  .filter((g): g is TargetingGroup => Boolean(g));
 
 const steps: StepperStep[] = [
   {
@@ -58,21 +65,19 @@ const steps: StepperStep[] = [
   },
   {
     title: "Tell us who to reach",
-    visual: "target",
-    body: "Share your service area and the kind of customers you want. We aim your ad at the households that matter to your business.",
+    body: "Start with who your best customers are: their ages, household income and what they're into. Then tell us where they live. We match your ad to people like them, in the places you serve.",
     extra: (
-      <ul className="mt-5 grid gap-2 sm:grid-cols-3">
-        {[
-          { label: "Location", detail: "Zip codes, cities or a radius" },
-          { label: "Age range", detail: "Who you usually sell to" },
-          { label: "Interests", detail: "What your customers care about" },
-        ].map((t) => (
-          <li key={t.label} className="rounded-xl border border-border bg-bg/60 px-4 py-3">
-            <p className="font-display text-sm font-semibold">{t.label}</p>
-            <p className="mt-0.5 text-xs text-text-dim">{t.detail}</p>
-          </li>
-        ))}
-      </ul>
+      <>
+        <ul className="mt-5 grid gap-2 sm:grid-cols-3">
+          {WHO_FIRST.map((g) => (
+            <li key={g.id} className="rounded-xl border border-border bg-bg/60 px-4 py-3">
+              <p className="font-display text-sm font-semibold">{g.label}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-text-dim">{g.description}</p>
+            </li>
+          ))}
+        </ul>
+        <WhoAndWhere className="mt-8 border-t border-border pt-8" />
+      </>
     ),
   },
   {
@@ -88,7 +93,7 @@ const steps: StepperStep[] = [
   {
     title: "We launch and run it",
     visual: "launch",
-    body: "Your ad plays full screen inside streaming apps on smart TVs and streaming devices, delivered to the audience you chose.",
+    body: "Your ad plays full screen inside streaming apps on smart TVs and streaming devices, delivered to the people and places you chose.",
   },
 ];
 

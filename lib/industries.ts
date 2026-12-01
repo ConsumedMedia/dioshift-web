@@ -12,6 +12,7 @@
  */
 import type { FaqItem } from "@/lib/faq";
 import type { PackageId } from "@/lib/packages";
+import type { BusinessCategory } from "@/lib/signup-schema";
 
 export type TargetingSetup = {
   name: string;
@@ -44,6 +45,13 @@ export type IndustryContent = {
   intro: string;
   whyItFits: { title: string; body: string }[];
   targetingIntro: string;
+  /**
+   * The matching signup form category. Its suggested interests from
+   * lib/targeting.ts show as chips in the "Who to target" section.
+   */
+  signupCategory: BusinessCategory;
+  /** Chips for the AudienceTargeting example, where first, then who. */
+  audienceExample: string[];
   targeting: TargetingSetup[];
   timingIntro: string;
   timing: TimingWindow[];
@@ -78,7 +86,7 @@ export const INDUSTRIES: Industry[] = [
     content: {
       metaTitle: "Streaming TV Ads for Roofing and Home Services",
       metaDescription:
-        "Streaming TV ads for roofers, HVAC, siding and other home service pros. Target the zip codes you serve. Prices on the page, no contract.",
+        "Streaming TV ads for roofers, HVAC and home service pros. Target the ZIP codes you serve and people into home improvement. No contract.",
       audience: "Roofing contractors and home service businesses",
       headline: "Streaming TV for roofers and home service pros.",
       intro:
@@ -90,7 +98,7 @@ export const INDUSTRIES: Industry[] = [
         },
         {
           title: "You serve a map, not a market",
-          body: "You know which towns you'll drive to and which you won't. We target your ad to those zip codes, cities or counties, so you aren't paying to reach households you'd never work for.",
+          body: "You know which towns you'll drive to and which you won't. We target your ad to those ZIP codes, cities or counties, then to the people there likely to need you, by age, income and interests like home improvement.",
         },
         {
           title: "Nobody thinks about their roof until it leaks",
@@ -103,6 +111,8 @@ export const INDUSTRIES: Industry[] = [
       ],
       targetingIntro:
         "Here are a few example setups. They're starting points, not rules. Tell us who your best customers are on the signup form and we'll build your targeting around them.",
+      signupCategory: "Home Services",
+      audienceExample: ["In your service area", "Ages 35 to 64", "Interested in home improvement"],
       targeting: [
         {
           name: "Residential roofing, core service area",
@@ -123,7 +133,7 @@ export const INDUSTRIES: Industry[] = [
           location: "The counties you serve, for example Franklin, Delaware and Licking",
           ageRange: "30 to 64",
           interests: "Home improvement, home and garden",
-          why: "A wider area fits trades that take calls from all over, with age and interests keeping it focused on homeowners.",
+          why: "A wider area fits trades that take calls from all over, with age and interests keeping it focused on the people likely to need the work.",
         },
       ],
       timingIntro:
@@ -216,7 +226,7 @@ export const INDUSTRIES: Industry[] = [
     content: {
       metaTitle: "Streaming TV Ads for Auto Dealers",
       metaDescription:
-        "Streaming TV ads for car dealers. Reach shoppers around your store, push month-end and holiday events, and pick a plan with prices on the page.",
+        "Streaming TV ads for car dealers. Reach people into cars and trucks around your store, push month-end and holiday events, with prices on the page.",
       audience: "Auto dealers",
       headline: "Streaming TV for auto dealers.",
       intro:
@@ -228,7 +238,7 @@ export const INDUSTRIES: Industry[] = [
         },
         {
           title: "Reach the drive you can win",
-          body: "Target a radius around your store, or the zip codes your buyers tend to come from, instead of paying for every household in range.",
+          body: "Target the people into cars and trucks within a radius of your store, or in the ZIP codes your buyers tend to come from, instead of paying for every household in range.",
         },
         {
           title: "Not just the sales floor",
@@ -241,26 +251,28 @@ export const INDUSTRIES: Industry[] = [
       ],
       targetingIntro:
         "A few example setups to start from. Your store, your brands and your buyers will shape the real thing. Tell us on the signup form and we'll set it up.",
+      signupCategory: "Automotive",
+      audienceExample: ["Within 25 miles of your store", "Ages 25 to 64", "Interested in cars and trucks"],
       targeting: [
         {
           name: "New and used sales around the store",
           location: "A 15 to 30 mile radius around the dealership",
           ageRange: "25 to 64",
-          interests: "Autos, car shopping",
+          interests: "Cars and trucks",
           why: "Reaches people within a realistic drive who are into vehicles, without spending on the far side of the market.",
         },
         {
           name: "Truck and SUV focus",
           location: "The suburban and rural zip codes around your store",
           ageRange: "30 to 64",
-          interests: "Trucks, outdoor recreation, home improvement",
+          interests: "Cars and trucks, outdoor recreation, home improvement",
           why: "Fits a truck-heavy lineup or a truck event, aimed at the households most likely to want one.",
         },
         {
           name: "Service department",
           location: "The zip codes within 10 to 15 miles of the store",
           ageRange: "30 and up",
-          interests: "Autos, auto maintenance",
+          interests: "Cars and trucks, auto care",
           why: "Service is usually a close-to-home errand, so a tighter area keeps the budget where it counts.",
         },
       ],

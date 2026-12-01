@@ -19,7 +19,7 @@ import { AudienceStep, BusinessStep, CommercialStep, PackageStep, ReviewStep } f
 const STEPS = [
   { short: "Package", title: "Your package", intro: "Pick how many people you want to reach each month. You can change plans later." },
   { short: "Business", title: "Your business", intro: "Tell us who you are and how to reach you." },
-  { short: "Audience", title: "Who to reach", intro: "Tell us where your customers are and who they are. We'll aim your ad right at them." },
+  { short: "Audience", title: "Who to reach", intro: "Tell us who your best customers are. We'll match your ad to people like them in your area." },
   { short: "Commercial", title: "Your commercial", intro: "Already have a :30 spot? Send it over. Need one? Let us know." },
   { short: "Review", title: "Review and confirm", intro: "Take a quick look. Tap Edit to change anything." },
 ] as const;

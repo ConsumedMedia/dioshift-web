@@ -3,7 +3,9 @@ import { AudienceTargeting } from "./AudienceTargeting";
 import { TargetingMap } from "./TargetingMap";
 
 type WhoAndWhereProps = {
-  /** Chips for the audience example. Defaults to the home improvement example. */
+  /** Example chip sets the audience visual rotates through. Defaults to lib/targeting.ts examples. */
+  chipSets?: readonly (readonly string[])[];
+  /** A single chip set for the audience visual, repeated every loop. */
   chips?: readonly string[];
   caption?: string;
   /** Map size; the audience visual follows (sm map, sm dots; md map, md dots). */
@@ -26,11 +28,11 @@ function Label({ kicker, text }: { kicker: string; text: string }) {
  * The two targeting visuals side by side: the map shows where your ad runs,
  * the dots show who sees it. Stacks on phones.
  */
-export function WhoAndWhere({ chips, caption, size = "sm", whoFirst = true, className }: WhoAndWhereProps) {
+export function WhoAndWhere({ chipSets, chips, caption, size = "sm", whoFirst = true, className }: WhoAndWhereProps) {
   const who = (
     <div key="who" className="min-w-0">
       <Label kicker="Who" text="Your audience" />
-      <AudienceTargeting chips={chips} caption={caption} size={size} />
+      <AudienceTargeting chipSets={chipSets} chips={chips} caption={caption} size={size} />
     </div>
   );
   const where = (

@@ -185,9 +185,24 @@ export function hasInterest(text: string, interest: string): boolean {
   return parseInterests(text).some((i) => i.toLowerCase() === key);
 }
 
-/** The default AudienceTargeting example: where, then who. */
-export const DEFAULT_AUDIENCE_CHIPS: readonly string[] = [
+/** Interests the default AudienceTargeting examples rotate through, each with an age range that fits. */
+const AUDIENCE_EXAMPLES: readonly { interest: string; ages: string }[] = [
+  { interest: "Home improvement", ages: "Ages 35 to 64" },
+  { interest: "Dining out", ages: "Ages 25 to 54" },
+  { interest: "Fitness", ages: "Ages 25 to 44" },
+];
+
+/**
+ * The default AudienceTargeting examples, one chip set per loop: where, then
+ * who. Built from the available interests, so an interest that's switched
+ * off never shows.
+ */
+export const DEFAULT_AUDIENCE_CHIP_SETS: readonly (readonly string[])[] = AUDIENCE_EXAMPLES.filter((e) =>
+  INTEREST_EXAMPLES.includes(e.interest),
+).map((e) => ["In your service area", e.ages, `Interested in ${e.interest.toLowerCase()}`]);
+
+/** The first default example, for spots that show a single set. */
+export const DEFAULT_AUDIENCE_CHIPS: readonly string[] = DEFAULT_AUDIENCE_CHIP_SETS[0] ?? [
   "In your service area",
   "Ages 35 to 64",
-  "Interested in home improvement",
 ];

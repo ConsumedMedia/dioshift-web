@@ -1,8 +1,6 @@
-import type { CSSProperties } from "react";
 import { formatImpressions, formatPrice, POPULAR_PACKAGE } from "@/lib/packages";
 import { InView } from "./InView";
 import { SampleAdScreen } from "./SampleAdScreen";
-import { TargetingMap } from "./TargetingMap";
 import { TvFrame } from "./TvFrame";
 
 /*
@@ -12,14 +10,12 @@ import { TvFrame } from "./TvFrame";
  * motion). See the lit variant in app/globals.css.
  */
 
-export type StepVisualKind = "plan" | "target" | "upload" | "launch";
+export type StepVisualKind = "plan" | "upload" | "launch";
 
 export function StepVisual({ kind }: { kind: StepVisualKind }) {
   switch (kind) {
     case "plan":
       return <PlanVisual />;
-    case "target":
-      return <TargetVisual />;
     case "upload":
       return <UploadVisual />;
     case "launch":
@@ -36,38 +32,6 @@ function Check({ className }: { className?: string }) {
         clipRule="evenodd"
       />
     </svg>
-  );
-}
-
-/** Example "who" filters shown under the map. Visual only; the real options live in lib/targeting.ts. */
-const AUDIENCE_CHIPS = ["Ages 35 to 64", "Household income $75K+", "Into home improvement"];
-
-/** Where (the map) plus who (audience chips that switch on in turn). */
-function TargetVisual() {
-  return (
-    <div className="mx-auto w-full max-w-[260px]">
-      <TargetingMap size="sm" />
-      <div aria-hidden className="mt-4 border-t border-border pt-3 select-none">
-        <p className="text-center text-[10px] font-semibold tracking-[0.16em] text-text-muted uppercase">
-          Plus who sees it
-        </p>
-        <ul className="mt-2 flex flex-wrap justify-center gap-1.5">
-          {AUDIENCE_CHIPS.map((chip, i) => (
-            <li
-              key={chip}
-              style={{ "--d": `${0.6 + i * 0.45}s` } as CSSProperties}
-              className="inline-flex items-center gap-1.5 rounded-full border border-border-bright bg-white/[0.02] px-2.5 py-1 text-[11px] font-medium text-text-muted transition-[color,background-color,border-color] duration-500 [transition-delay:var(--d)] motion-reduce:[transition-delay:0s] lit:border-accent/60 lit:bg-accent/[0.12] lit:text-text"
-            >
-              <span className="size-1.5 rounded-full bg-white/25 transition-colors duration-500 [transition-delay:inherit] lit:bg-accent-soft" />
-              {chip}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <p className="sr-only">
-        Example audience: {AUDIENCE_CHIPS.join(", ")}, inside your service area.
-      </p>
-    </div>
   );
 }
 

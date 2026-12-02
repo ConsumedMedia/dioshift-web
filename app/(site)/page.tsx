@@ -16,6 +16,7 @@ import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { HeroMedia } from "@/components/visuals/HeroMedia";
 import { HowItWorksStepper, type StepperStep } from "@/components/visuals/HowItWorksStepper";
+import { WhoAndWhere } from "@/components/visuals/WhoAndWhere";
 import { DEFAULT_DESCRIPTION, DEFAULT_TITLE, pageMetadata } from "@/lib/metadata";
 import { serviceJsonLd } from "@/lib/structured-data";
 
@@ -156,7 +157,7 @@ const steps: StepperStep[] = [
   {
     title: "We target and launch",
     body: "We aim your ad at the people you want, like adults 35 to 64 who are into home improvement, inside the area you serve. Then we place it across streaming apps and get it running.",
-    visual: "target",
+    extra: <WhoAndWhere className="mt-8 border-t border-border pt-8" />,
   },
 ];
 

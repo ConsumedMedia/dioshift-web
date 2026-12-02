@@ -71,6 +71,8 @@ type IndustryBase = {
   slug: string;
   name: string;
   shortDescription: string;
+  /** Made-up business shown on the TV screen in the tile graphic (components/IndustryTv.tsx). */
+  businessName: string;
 };
 
 export type PublishedIndustry = IndustryBase & { published: true; content: IndustryContent };
@@ -81,6 +83,7 @@ export const INDUSTRIES: Industry[] = [
   {
     slug: "roofing-home-services",
     name: "Roofing and Home Services",
+    businessName: "Ridgeline Roofing",
     shortDescription: "Stay top of mind with homeowners in the neighborhoods you work.",
     published: true,
     content: {
@@ -221,6 +224,7 @@ export const INDUSTRIES: Industry[] = [
   {
     slug: "auto-dealers",
     name: "Auto Dealers",
+    businessName: "Copperline Motors",
     shortDescription: "Keep your store in front of car shoppers within driving distance.",
     published: true,
     content: {
@@ -361,24 +365,28 @@ export const INDUSTRIES: Industry[] = [
   {
     slug: "restaurants",
     name: "Restaurants",
+    businessName: "Hearth & Vine Kitchen",
     shortDescription: "Stay on the minds of diners who live and work near you.",
     published: false,
   },
   {
     slug: "healthcare-med-spas",
     name: "Healthcare and Med Spas",
+    businessName: "Lumen Aesthetics",
     shortDescription: "Build familiarity with patients in the neighborhoods you serve.",
     published: false,
   },
   {
     slug: "legal",
     name: "Legal",
+    businessName: "Harlan & Pierce Law",
     shortDescription: "Be the name people recognize when they need an attorney.",
     published: false,
   },
   {
     slug: "retail",
     name: "Retail",
+    businessName: "Maple Street Outfitters",
     shortDescription: "Bring in shoppers from the zip codes around your store.",
     published: false,
   },

@@ -126,3 +126,75 @@
     opacity: 1;
   }
 }
+
+/* ---------- Industry tile TV (components/IndustryTv.tsx) ---------- */
+
+/*
+ * One-shot motion: plays once, the first time the tile is on screen, pauses
+ * when it leaves and holds its end state. --itv-stagger (per tile) and --d
+ * (per dot) offset the start. Before it plays, fill-mode shows each
+ * animation's first frame; the static rules below are the finished state.
+ */
+.itv-once {
+  animation-play-state: paused;
+  animation-fill-mode: both;
+  animation-iteration-count: 1;
+  animation-delay: calc(var(--itv-stagger, 0s) + var(--d, 0s));
+}
+[data-playing] .itv-once {
+  animation-play-state: running;
+}
+
+/* The spot is about a third of the way through, and stays there. */
+.itv-progress {
+  transform-origin: left;
+  transform: scaleX(0.35);
+  animation-name: itv-progress;
+  animation-duration: 6s;
+  animation-timing-function: linear;
+}
+@keyframes itv-progress {
+  from { transform: scaleX(0.1); }
+  to { transform: scaleX(0.35); }
+}
+
+/* Households tuning in. Lit dots stay on; blink dots come on and drop off. */
+.itv-dot-on {
+  opacity: 1;
+  animation-name: itv-dot-on;
+  animation-duration: 0.9s;
+  animation-timing-function: ease-in-out;
+}
+@keyframes itv-dot-on {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.itv-dot-blink {
+  opacity: 0;
+  animation-name: itv-dot-blink;
+  animation-duration: 2.4s;
+  animation-timing-function: ease-in-out;
+}
+@keyframes itv-dot-blink {
+  0% { opacity: 0; }
+  30%, 55% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* The screen glow breathes. Loops with .anim-loop; full brightness at rest. */
+.itv-glow {
+  animation-name: itv-breathe;
+  animation-duration: 4s;
+  animation-timing-function: ease-in-out;
+  animation-delay: var(--itv-stagger, 0s);
+}
+@keyframes itv-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.85; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .itv-once {
+    animation: none !important;
+  }
+}

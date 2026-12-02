@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon, icons } from "@/components/icons";
+import { IndustryTv } from "@/components/IndustryTv";
 import { Card } from "@/components/ui/Card";
 import { INDUSTRIES, industryPath } from "@/lib/industries";
 
@@ -65,9 +66,10 @@ export function IndustryGrid({ headingLevel = "h3" }: { headingLevel?: "h2" | "h
 
   return (
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {INDUSTRIES.map((industry) => {
+      {INDUSTRIES.map((industry, i) => {
         const body = (
           <>
+            <IndustryTv businessName={industry.businessName} index={i} className="mb-6" />
             <span
               className={
                 industry.published

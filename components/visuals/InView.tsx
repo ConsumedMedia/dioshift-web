@@ -10,6 +10,11 @@ type InViewProps<T extends ElementType> = {
    * "once": sets data-lit the first time it enters view, and leaves it set.
    */
   mode?: "play" | "once";
+  /**
+   * "play" mode only: also drop data-playing while the browser tab is
+   * hidden, so paused CSS animations pick up where they left off.
+   */
+  pauseWhenHidden?: boolean;
   rootMargin?: string;
   threshold?: number;
 } & Omit<ComponentProps<T>, "as">;
@@ -22,6 +27,7 @@ type InViewProps<T extends ElementType> = {
 export function InView<T extends ElementType = "div">({
   as,
   mode = "play",
+  pauseWhenHidden = false,
   rootMargin,
   threshold = 0,
   ...props
@@ -33,26 +39,45 @@ export function InView<T extends ElementType = "div">({
     const el = ref.current;
     if (!el) return;
     const attr = mode === "once" ? "data-lit" : "data-playing";
+    const watchTab = pauseWhenHidden && mode === "play";
+
+    let onScreen = false;
+    const apply = () => {
+      const play = onScreen && !(watchTab && document.visibilityState === "hidden");
+      if (play) el.setAttribute(attr, "");
+      else el.removeAttribute(attr);
+    };
+
+    if (watchTab) document.addEventListener("visibilitychange", apply);
+    const stopWatchingTab = () => {
+      if (watchTab) document.removeEventListener("visibilitychange", apply);
+    };
 
     if (typeof IntersectionObserver === "undefined") {
-      el.setAttribute(attr, "");
-      return;
+      onScreen = true;
+      apply();
+      return stopWatchingTab;
     }
 
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
-          el.setAttribute(attr, "");
+          onScreen = true;
+          apply();
           if (mode === "once") observer.disconnect();
         } else if (mode === "play") {
-          el.removeAttribute(attr);
+          onScreen = false;
+          apply();
         }
       },
       { rootMargin, threshold },
     );
     observer.observe(el);
-    return () => observer.disconnect();
-  }, [mode, rootMargin, threshold]);
+    return () => {
+      observer.disconnect();
+      stopWatchingTab();
+    };
+  }, [mode, pauseWhenHidden, rootMargin, threshold]);
 
   return <Tag ref={ref} {...props} />;
 }

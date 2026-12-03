@@ -130,71 +130,56 @@
 /* ---------- Industry tile TV (components/IndustryTv.tsx) ---------- */
 
 /*
- * One-shot motion: plays once, the first time the tile is on screen, pauses
- * when it leaves and holds its end state. --itv-stagger (per tile) and --d
- * (per dot) offset the start. Before it plays, fill-mode shows each
- * animation's first frame; the static rules below are the finished state.
+ * Loops while on screen, via .anim-loop. Set on the tile: --itv-cycle (its
+ * loop length) and --itv-offset (a negative delay, so tiles start at
+ * different points in the loop). Every part of a tile shares both, so the
+ * bar, dots and glow stay in step with each other. The static rules are the
+ * reduced-motion still.
  */
-.itv-once {
-  animation-play-state: paused;
-  animation-fill-mode: both;
-  animation-iteration-count: 1;
-  animation-delay: calc(var(--itv-stagger, 0s) + var(--d, 0s));
-}
-[data-playing] .itv-once {
-  animation-play-state: running;
-}
 
-/* The spot is about a third of the way through, and stays there. */
-.itv-progress {
+/* Fills like an ad countdown, fades out at the end, and starts again. */
+.itv-bar {
   transform-origin: left;
-  transform: scaleX(0.35);
-  animation-name: itv-progress;
-  animation-duration: 6s;
+  transform: scaleX(0.33);
+  animation-name: itv-bar;
+  animation-duration: var(--itv-cycle, 10s);
   animation-timing-function: linear;
+  animation-delay: var(--itv-offset, 0s);
 }
-@keyframes itv-progress {
-  from { transform: scaleX(0.1); }
-  to { transform: scaleX(0.35); }
+@keyframes itv-bar {
+  0% { transform: scaleX(0); opacity: 1; }
+  97% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
 }
 
-/* Households tuning in. Lit dots stay on; blink dots come on and drop off. */
-.itv-dot-on {
-  opacity: 1;
-  animation-name: itv-dot-on;
-  animation-duration: 0.9s;
-  animation-timing-function: ease-in-out;
-}
-@keyframes itv-dot-on {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.itv-dot-blink {
+/*
+ * A lit household: bright dot with a soft halo, sized as a share of the
+ * tile (--itv-dot-w). The animation-name is set inline to one of the
+ * keyframes IndustryTv generates, and spans 3 or 4 cycles (--itv-every).
+ */
+.itv-dot {
+  position: absolute;
+  width: var(--itv-dot-w);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: radial-gradient(circle closest-side, #7eb3ff 37%, rgba(79, 142, 255, 0.3) 41%, rgba(79, 142, 255, 0.3) 97%, transparent);
   opacity: 0;
-  animation-name: itv-dot-blink;
-  animation-duration: 2.4s;
+  animation-duration: calc(var(--itv-cycle, 10s) * var(--itv-every, 3));
   animation-timing-function: ease-in-out;
+  animation-delay: var(--itv-offset, 0s);
 }
-@keyframes itv-dot-blink {
-  0% { opacity: 0; }
-  30%, 55% { opacity: 1; }
-  100% { opacity: 0; }
+.itv-dot-rest {
+  opacity: 1;
 }
 
-/* The screen glow breathes. Loops with .anim-loop; full brightness at rest. */
+/* The screen glow breathes. Full brightness at rest. */
 .itv-glow {
   animation-name: itv-breathe;
   animation-duration: 4s;
   animation-timing-function: ease-in-out;
-  animation-delay: var(--itv-stagger, 0s);
+  animation-delay: var(--itv-offset, 0s);
 }
 @keyframes itv-breathe {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.85; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .itv-once {
-    animation: none !important;
-  }
 }

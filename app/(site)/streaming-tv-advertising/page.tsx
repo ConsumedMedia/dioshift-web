@@ -11,7 +11,6 @@ import { Section } from "@/components/ui/Section";
 import { AudienceTargeting } from "@/components/visuals/AudienceTargeting";
 import { TargetingMap } from "@/components/visuals/TargetingMap";
 import { industryPath, PUBLISHED_INDUSTRIES } from "@/lib/industries";
-import { contentCategories, devices } from "@/lib/inventory";
 import { pageMetadata } from "@/lib/metadata";
 import {
   CPM,
@@ -191,7 +190,8 @@ const sections: GuideSection[] = [
           cable channels, they open an app on their TV and pick a show, a movie or a game.
         </P>
         <P>
-          Many of those apps have ad breaks, just like regular TV. Streaming TV advertising means
+          Those apps carry the same networks and the same commercial breaks as regular TV.
+          Streaming TV advertising means
           putting your commercial in those breaks. It plays full screen, on the TV, during
           something the viewer chose to watch.
         </P>
@@ -277,24 +277,41 @@ const sections: GuideSection[] = [
     body: (
       <>
         <P>
-          Your commercial runs in the ad breaks of streaming content across a mix of apps. That
-          includes:
+          Your commercial runs in the regular ad breaks of the networks and shows people already
+          watch. Nobody has to go looking for a new app. It&apos;s the same CBS, ESPN and HGTV they
+          always had, streamed instead of piped through cable.
         </P>
         <Bullets
-          items={contentCategories.map((c) => (
+          items={[
             <>
-              <strong className="font-semibold text-text">{c.title}.</strong> {c.description}
-            </>
-          ))}
+              <strong className="font-semibold text-text">Live sports.</strong> NFL, college
+              football, NBA, MLB and NHL games on apps like ESPN, Fox Sports, Peacock, Paramount+
+              and Fubo.
+            </>,
+            <>
+              <strong className="font-semibold text-text">News.</strong> Local and national news on
+              channels like CNN, Fox News, CBS News and NBC News.
+            </>,
+            <>
+              <strong className="font-semibold text-text">Network shows.</strong> Primetime series,
+              reality and reruns from CBS, NBC, Fox, HGTV, A&amp;E, Discovery and more, watched on
+              Hulu, Peacock, Paramount+ and Sling.
+            </>,
+            <>
+              <strong className="font-semibold text-text">Free live TV.</strong> Hundreds of live
+              channels on Pluto TV, Tubi, Samsung TV Plus and The Roku Channel, with ad breaks
+              around the clock.
+            </>,
+          ]}
         />
         <P>
-          It plays on the devices people watch on at home:{" "}
-          {devices.map((d) => d.name).join(", ")} and similar.
+          It plays on the devices people watch on at home: smart TVs, Roku, Fire TV, Apple TV and
+          similar.
         </P>
         <P>
-          You don&apos;t pick individual apps or shows. You pick who you want to reach, and your ad
-          is placed where those households are watching. Exact apps and channels vary by campaign
-          and availability.
+          You don&apos;t buy one show or one channel. You pick who you want to reach, and your ad
+          runs across these channels wherever those households are watching. The channels above
+          are examples. Exact placements vary by campaign and availability.
         </P>
       </>
     ),

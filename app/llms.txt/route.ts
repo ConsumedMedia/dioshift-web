@@ -53,7 +53,7 @@ function buildLlmsTxt(): string {
 
   return `# ${name}
 
-> ${name} (${legalName}) sells streaming TV advertising to local businesses. We run a business's :30 commercial inside streaming apps on smart TVs and streaming devices, targeted to the right people in its area, on simple monthly plans with guaranteed impressions and no long-term contract. Based in ${siteConfig.address.addressLocality}, Ohio, serving the Columbus, Ohio metro area and Ohio.
+> ${name} (${legalName}) sells streaming TV advertising to local businesses. We run a business's :30 commercial in the regular ad breaks of the sports, news and shows people stream on smart TVs and streaming devices, targeted to the right people in its area, on simple monthly plans with guaranteed impressions and no long-term contract. Based in ${siteConfig.address.addressLocality}, Ohio, serving the Columbus, Ohio metro area and Ohio.
 
 ## Who it's for
 

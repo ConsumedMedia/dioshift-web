@@ -118,7 +118,7 @@ export default function ColumbusPage() {
         breadcrumbs={[{ name: "Columbus", path: PATH }]}
         eyebrow="Columbus, Ohio"
         title="Streaming TV Advertising in Columbus, Ohio"
-        subtitle="Put your business on the TVs of the Central Ohio households you actually serve. A local team does the setup. You run your business."
+        subtitle="Put your business on the TVs of the Central Ohio households you actually serve. A local team does the setup. You run your business. Your ad runs in the breaks of the college football Saturdays, local news and primetime shows Central Ohio already streams."
       >
         <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
           <Button href="/signup" size="lg">

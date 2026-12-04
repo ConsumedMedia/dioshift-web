@@ -140,7 +140,7 @@ const channels: { name: string; greatAt: string; limits: string; together: strin
     limits:
       "Airtime is usually sold by market, so a local business pays to reach people far outside its area. And many households no longer have cable at all.",
     together:
-      "Streaming reaches the households in your area that cable misses, on the same TV screen.",
+      "Streaming reaches the households in your area that dropped cable, during the same networks and games they used to watch on it.",
   },
   {
     name: "Social media ads",
@@ -254,7 +254,7 @@ export default function WhyYouShouldPage() {
         breadcrumbs={[{ name: NAV_LABEL, path: PATH }]}
         eyebrow="Why you should"
         title="Your customers stopped watching cable. They didn't stop watching TV."
-        subtitle="Local households still sit down in front of the TV every night. They just watch through streaming apps now. Dioshift puts your business in the ad breaks, on the biggest screen in their house."
+        subtitle="Local households still sit down in front of the TV every night. They still watch the same networks, games and news, just streamed now. Dioshift puts your business in those commercial breaks, on the biggest screen in their house."
       >
         <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
           <Button href="/signup" size="lg">
@@ -334,8 +334,8 @@ function AudienceMoved() {
             Streaming is now the biggest slice of TV.
           </h3>
           <p className="mt-4 text-base leading-relaxed text-text-dim sm:text-lg">
-            Your customers didn&apos;t stop watching. They moved to streaming apps on the same TV, in
-            the same living room. And most of that viewing comes with ad breaks: ad-supported TV is{" "}
+            Your customers didn&apos;t stop watching. They still watch the same networks, games and
+            news. They just stream them now, on the same TV, in the same living room. And most of that viewing comes with ad breaks: ad-supported TV is{" "}
             {adSupportedShare.adSupported.display} of all TV viewing, and streaming makes up{" "}
             {adSupportedShare.streamingOfAdSupported.display} of it. That&apos;s where your
             commercial runs.

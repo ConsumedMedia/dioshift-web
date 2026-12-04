@@ -39,13 +39,19 @@ export const FAQ_GROUPS: FaqGroup[] = [
         id: "what-is-streaming-tv-advertising",
         question: "What is streaming TV advertising?",
         answer:
-          "It's TV advertising inside streaming apps. When people watch shows and movies through an app on their TV, there are ad breaks, just like regular TV. Your commercial runs in those breaks. You may also hear it called CTV (connected TV) or OTT.",
+          "It's TV advertising on the shows people stream. When someone watches ESPN, the news or a network show through an app like Hulu, Peacock or Sling, there are commercial breaks, just like cable. Your ad plays in those breaks.",
       },
       {
         id: "where-will-my-ad-show-up",
         question: "Where will my ad show up?",
         answer:
-          "Inside streaming apps on smart TVs, Roku, Fire TV, Apple TV and similar devices. Your ad plays during the shows and movies people choose to watch, on the biggest screen in the house.",
+          "In the ad breaks of the sports, news and shows people already watch, streamed on apps like Hulu, Peacock, Paramount+, ESPN, Sling, Tubi and Pluto TV. It plays full screen on smart TVs, Roku, Fire TV, Apple TV and similar devices. Exact channels vary by campaign and availability.",
+      },
+      {
+        id: "can-i-pick-the-channel",
+        question: "Can I pick the exact channel or show?",
+        answer:
+          "Not one by one. We place your ad wherever the people you're targeting are watching, which is how you get your impressions at this price. If there's a channel you'd rather not be on, tell us and we'll do our best to keep you off it.",
       },
       {
         id: "can-people-skip-my-ad",

@@ -107,7 +107,7 @@ const icons = {
 const devices = [
   { name: "Smart TVs", detail: "The apps built right into the TV" },
   { name: "Streaming devices", detail: "Roku, Fire TV, Apple TV and the like" },
-  { name: "Streaming apps", detail: "Free and paid services with ad breaks" },
+  { name: "Streaming apps", detail: "Hulu, Peacock, Paramount+, Sling, Tubi and more" },
 ];
 
 const benefits = [
@@ -156,7 +156,7 @@ const steps: StepperStep[] = [
   },
   {
     title: "We target and launch",
-    body: "We aim your ad at the people you want, like adults 35 to 64 who are into home improvement, inside the area you serve. Then we place it across streaming apps and get it running.",
+    body: "We aim your ad at the people you want, like adults 35 to 64 who are into home improvement, inside the area you serve. Then we place it in the breaks of the games, news and shows they stream, and get it running.",
     extra: <WhoAndWhere className="mt-8 border-t border-border pt-8" />,
   },
 ];
@@ -206,9 +206,9 @@ function Hero() {
             </span>
           </h1>
           <p className="mx-auto mt-6 max-w-xl text-lg leading-relaxed text-pretty text-text-dim lg:mx-0">
-            Streaming TV ads put your commercial in front of people watching on smart TVs and
-            streaming apps. We target your area and the customers you want, for a fraction of what
-            traditional TV costs.
+            Your commercial plays in the ad breaks of the sports, news and shows people already
+            watch, streamed on apps like Hulu, Peacock and ESPN right on their TV. We target your
+            area and the customers you want, for a fraction of what traditional TV costs.
           </p>
           <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">
             <Button href="/signup" size="lg">
@@ -240,9 +240,9 @@ function WhatIsStreaming() {
         />
         <div className="space-y-5 text-base leading-relaxed text-text-dim sm:text-lg">
           <p>
-            People still watch plenty of TV. They just watch it through apps now. Streaming TV
-            advertising puts your commercial inside those apps, in the ad breaks of the shows and
-            movies people choose to watch.
+            People still watch the same TV. Same networks, same games, same evening news. They
+            just stream it through an app now instead of a cable box. Streaming TV advertising puts
+            your commercial in those same commercial breaks.
           </p>
           <p>
             With cable or broadcast, you pay to reach everyone in range, whether they could ever be
@@ -356,7 +356,7 @@ function Pricing() {
       <SectionHeading
         eyebrow="Pricing"
         title="Pick your monthly reach."
-        subtitle="Every plan runs your :30 commercial across streaming apps and devices in your area. An impression is one showing of your ad on a screen."
+        subtitle="Every plan runs your :30 commercial in the ad breaks of the sports, news and shows people stream in your area. An impression is one showing of your ad on a screen."
       />
       <PricingCalculator />
       <p className="mt-10 text-center text-sm text-text-dim">

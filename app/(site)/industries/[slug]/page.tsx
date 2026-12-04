@@ -76,7 +76,7 @@ export default async function IndustryPage({ params }: PageProps<"/industries/[s
         ]}
         eyebrow={name}
         title={content.headline}
-        subtitle={content.intro}
+        subtitle={`${content.intro} Your ad plays in the breaks of the games, news and shows they stream at night.`}
       >
         <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row">
           <Button href="/signup" size="lg">

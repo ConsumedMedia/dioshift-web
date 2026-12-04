@@ -93,7 +93,7 @@ const steps: StepperStep[] = [
   {
     title: "We launch and run it",
     visual: "launch",
-    body: "Your ad plays full screen inside streaming apps on smart TVs and streaming devices, delivered to the people and places you chose.",
+    body: "Your ad plays full screen in the regular commercial breaks of the games, news and shows people stream, on smart TVs and streaming devices, delivered to the people and places you chose.",
   },
 ];
 

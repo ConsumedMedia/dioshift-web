@@ -6,6 +6,8 @@ import { SectionHeading } from "@/components/ui/SectionHeading";
 import {
   contentCategories,
   devices,
+  exampleChannels,
+  PLACEMENT_NOTE,
   type ContentCategoryIcon,
   type DeviceIcon,
 } from "@/lib/inventory";
@@ -72,14 +74,14 @@ const deviceIcons: Record<DeviceIcon, ReactNode> = {
   ),
 };
 
-/** Where Dioshift ads run: content categories and devices, from lib/inventory.ts. */
+/** Where Dioshift ads run: content categories, example channels and devices, from lib/inventory.ts. */
 export function WhereYourAdRuns() {
   return (
     <Section>
       <SectionHeading
         eyebrow="Where your ad runs"
-        title="On the shows people actually sit down for."
-        subtitle="Your commercial plays in the ad breaks of the streaming content your customers already watch, on the TV in their living room."
+        title="On the channels they already watch."
+        subtitle="Your commercial runs in the regular breaks of the networks and shows people stream every day. The same live games, news and primetime they used to watch on cable, now on the apps built into their TV."
       />
 
       <ul className="reveal mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -98,6 +100,22 @@ export function WhereYourAdRuns() {
 
       <div className="reveal mt-10">
         <h3 className="text-center text-xs font-semibold uppercase tracking-[0.18em] text-text-muted">
+          A few of the apps and channels your ad can run on
+        </h3>
+        <ul className="mx-auto mt-6 flex max-w-3xl flex-wrap justify-center gap-2">
+          {exampleChannels.map((name) => (
+            <li
+              key={name}
+              className="rounded-full border border-border bg-surface px-3.5 py-1.5 text-sm font-medium text-text-dim"
+            >
+              {name}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="reveal mt-10">
+        <h3 className="text-center text-xs font-semibold uppercase tracking-[0.18em] text-text-muted">
           On the devices in their homes
         </h3>
         <ul className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-4">
@@ -112,7 +130,7 @@ export function WhereYourAdRuns() {
           ))}
         </ul>
         <p className="mt-5 text-center text-sm text-text-muted">
-          Exact apps and channels vary by campaign and availability.
+          {PLACEMENT_NOTE}
         </p>
       </div>
     </Section>

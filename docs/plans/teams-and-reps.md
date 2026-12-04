@@ -1,7 +1,7 @@
 # Teams and Reps: build plan
 
-Status: revision 2, for review. Nothing in this plan has been built.
-Date: 2026-12-03
+Status: revision 3. Stage 1 is built (section 9.1). Stages 2 to 5 are not.
+Date: 2026-12-04 (revision 2: 2026-12-03)
 
 A reseller layer so stations and agencies sell Dioshift through their own
 sales reps. Three levels of access:
@@ -46,9 +46,9 @@ This plan is based on the code as it is today. The key files it builds on:
 6. New pages and routes
 7. Commissions
 8. Emails
-9. Build stages, test database and go-live
+9. Build stages, database tests and go-live
 10. Risks and edge cases
-11. Open questions
+11. Decisions and open questions
 
 ---
 
@@ -130,9 +130,16 @@ create table if not exists public.reseller_teams (
   -- Wholesale CPM: set by Dioshift admins only. Required, no default.
   wholesale_cpm_cents integer not null
     constraint reseller_teams_wholesale_cpm_check check (wholesale_cpm_cents > 0),
-  -- Default rep share of the team commission: set by the team admin.
-  default_rep_share_bps integer not null
+  -- Default rep share of the team commission: set by the team admin (or a
+  -- Dioshift admin). Null until someone sets it: the create-team form doesn't
+  -- ask for it, and the portal shows team admins a banner until it is set.
+  default_rep_share_bps integer
     constraint reseller_teams_rep_share_check check (default_rep_share_bps between 0 and 10000),
+  -- Who receives the team's monthly statement email (stage 5). Set only by
+  -- Dioshift admins. Any email, not just a team admin's. Null = the team's
+  -- active team admins.
+  payment_contact_email text
+    constraint reseller_teams_payment_contact_lowercase check (payment_contact_email = lower(payment_contact_email)),
   -- Per-team pricing later. Only 'standard' (lib/packages.ts) exists today.
   price_book text not null default 'standard'
     constraint reseller_teams_price_book_check check (price_book in ('standard')),
@@ -247,8 +254,9 @@ create index if not exists reseller_rate_changes_lookup_idx
 ```
 
 `effective_at` can be now or a future date (for example "starting January 1"),
-never in the past. The one exception is `create_team`, which dates the first
-two rows at the team's `created_at` (section 1.5).
+never in the past. `create_team` dates the first wholesale row at the team's
+`created_at` (section 1.5). There is no team `rep_share` row until a team
+admin or Dioshift admin first sets the default share.
 
 #### `reseller_activity` (team-level history)
 
@@ -562,8 +570,7 @@ no `signup_assignments` rows, which means House. Existing `signup_notes`
 default to `'internal'`.
 
 Since the database is wiped before go-live (section 9.7), this mostly matters
-for development and the test project, but the migrations stay correct either
-way.
+for development and testing, but the migrations stay correct either way.
 
 ### 1.5 Database functions (atomic writes)
 
@@ -579,18 +586,22 @@ or fail together are Postgres functions called with `.rpc()`.
    also updates the current value (`reseller_teams.wholesale_cpm_cents`,
    `reseller_teams.default_rep_share_bps` or
    `reseller_members.rep_share_override_bps`); inserts a `reseller_activity`
-   row (`team_admin_only = true`). Refuses an `effective_at` in the past unless
-   called from `create_team`. Who may set which kind is checked in the Server
+   row (`team_admin_only = true`). `p_effective_at` null means now (the
+   database clock, so a caller's clock can't make "now" land in the past).
+   Refuses an `effective_at` before the start of the current transaction, which
+   `create_team` never hits because it passes the team's `created_at`, which is
+   that same instant. Who may set which kind is checked in the Server
    Action before the call (section 2). Future-dated changes are applied to the
    current-value columns by the next read that notices them (the display
    helpers always resolve from history, so the columns are a convenience).
 
-3. **`create_team(p_name, p_wholesale_cpm_cents, p_default_rep_share_bps, p_admin_email, p_admin_name, p_admin_slug, p_actor)`**
+3. **`create_team(p_name, p_wholesale_cpm_cents, p_admin_email, p_admin_name, p_admin_slug, p_actor)`**
    returns the team id. In one transaction: inserts the team (wholesale CPM is
    required, so a team can't exist without one), inserts the first team admin,
-   and calls `set_commission_rate` twice (`wholesale_cpm` and the team
-   `rep_share`) with `p_effective_at` = the team's `created_at`. So the
-   history always covers every moment the team has existed.
+   and calls `set_commission_rate` once (`wholesale_cpm`) with `p_effective_at`
+   = the team's `created_at`, so the wholesale history covers every moment the
+   team has existed. The default rep share is not asked for at creation; it
+   stays null (no `rep_share` row) until a team admin sets it.
 
 4. **`reassign_signup(p_signup_id, p_team_id, p_rep_id, p_expect_team_id, p_expect_rep_id, p_actor, p_reason)`**
    returns boolean. Compare and set on `streaming_signups`
@@ -598,10 +609,25 @@ or fail together are Postgres functions called with `.rpc()`.
    opens a new one, inserts the `client_reassigned` activity row. Returns false
    if the client changed underneath.
 
-5. **`deactivate_team(p_team_id, p_move_to_team_id, p_actor)`**: marks the team
-   and its members inactive and reassigns every client of the team to
+5. **`deactivate_team(p_team_id, p_move_to_team_id, p_actor)`** returns the
+   number of clients moved, or null if the team was already inactive. Marks
+   the team and its active members inactive (the members get the team's
+   `deactivated_at`) and reassigns every client of the team to
    `p_move_to_team_id` (null = House) with reason `team_deactivated`, in one
-   transaction.
+   transaction. **Built in stage 1** with the same signature. In stage 1 no
+   client has a team yet, so it moves nothing and returns 0. The stage 2 SQL
+   file must `create or replace` it so it also moves clients (stage 2 adds
+   `streaming_signups.team_id`), and stage 3 adds the `reassign_signup` history
+   rows.
+
+6. **`reactivate_team(p_team_id, p_actor)`** returns boolean. Turns the team
+   back on, and turns back on only the members whose `deactivated_at` equals
+   the team's (the ones the team deactivation turned off). A rep deactivated
+   separately before that stays off. Clients don't move back. Built in stage 1.
+
+7. **`change_member_slug(p_member_id, p_new_slug, p_actor)`**: moves the old
+   slug into `reseller_slug_history` and sets the new one in one transaction.
+   Refuses a slug that is in use or retired by another member. Built in stage 1.
 
 ### 1.6 Future SaaS mapping
 
@@ -622,9 +648,10 @@ A TA selling is treated like a rep for their own sales.
 | --- | --- | --- | --- |
 | **Teams** | | | |
 | List all teams, open any team | Yes | No | No |
-| Create a team (with wholesale CPM and default rep share), invite its first TA | Yes | No | No |
+| Create a team (with wholesale CPM), invite its first TA | Yes | No | No |
 | Rename team | Yes | Own team | No |
 | Deactivate or reactivate a team | Yes | No | No |
+| Set the team's payment contact email | Yes | No | No |
 | **Members** | | | |
 | See members | Any team | Own team | No (sees own team name) |
 | Invite a rep | Any team | Own team | No |
@@ -632,7 +659,7 @@ A TA selling is treated like a rep for their own sales.
 | Edit a rep's name and phone | Any | Own team's reps | Self only |
 | Edit a team admin's name and phone | Any | Self only | No |
 | Change a member's email or slug | Yes | No | No |
-| Promote a rep to team admin | Yes | No | No |
+| Promote a rep to team admin (confirmed DA only) | Yes | No | No |
 | Demote a team admin to rep | Yes | No | No |
 | Deactivate or reactivate a rep | Any | Own team's reps | No |
 | Deactivate or reactivate a team admin | Yes | No | No |
@@ -766,11 +793,17 @@ dependency, `npm test`).
   added and removed, future-dated change not applied early.
 - Effective rate display: 50% share at $25 retail and $15 wholesale shows 20%.
 
-**Scope tests** (integration, against the `dioshift-test` Supabase project,
-section 9.6; skipped unless `TEST_SUPABASE_URL` and `TEST_SUPABASE_SECRET_KEY`
-are set; refuse to run if `TEST_SUPABASE_URL` equals `SUPABASE_URL`):
+**Database scope tests** (integration). There is no separate test database:
+they run against the current production Supabase project, built to be
+harmless (section 9.6 has the safety rules). `npm run test:db`, only with
+`ALLOW_DB_TESTS=true` set in the shell for that run. `npm test` never runs
+them.
 
-- Seed: two teams (A, B), each with two TAs and two reps, House clients,
+Stage 1 covers sessions, team and member scoping, and the permission rules
+that exist so far. Stage 3 extends the seed and the checks to clients and
+everything below.
+
+- Seed (full, by stage 3): two teams (A, B), each with two TAs and two reps, House clients,
   clients per member, messages, notes (internal and team), invites, drafts,
   payments and commission entries (team and rep). Team A's wholesale CPM is a
   distinctive value (1537 cents) so it can be searched for.
@@ -924,7 +957,7 @@ ignored (House). New `lib/attribution.ts`: `readAttribution(cookieValue)`
 returns `{ member, team, invite, inactive } | null` after checking the
 database.
 
-The privacy policy needs a line about this cookie (section 11).
+The privacy policy gets a line about this cookie (answer 2 in section 11, go-live step 2 in 9.7).
 
 ### 4.4 Invites carry attribution across devices
 
@@ -1005,8 +1038,11 @@ in the order summary (same naming rules).
 - Insert the new columns. Terms record for self-serve signups:
   `terms_accepted_via = 'client_self'`, `terms_accepted_ip` from
   `clientIp(request)` (`lib/rate-limit.ts`), `terms_accepted_user_agent` from
-  the request (trimmed to 500 characters), `terms_accepted_name` = null (the
-  typed name is required on the review page only; see open question 1).
+  the request (trimmed to 500 characters), `terms_accepted_name` = the full
+  name the client typed. **The self-serve `/signup` review step also requires
+  a typed full name** (2 to 100 characters, next to the Terms checkbox),
+  stored in the same `terms_accepted_name` column. `signupSchema` gets the
+  field. Built in stage 2 with the other signup changes.
 - Log `signup_created` with `{ team, rep, source }`.
 - In `after()`, email the rep and TAs "signup started". Failures logged only.
 
@@ -1042,9 +1078,11 @@ Add to `content/legal/terms.md` and to the client confirmation email:
 
 This changes the Terms, so `LEGAL_VERSION_DATE` in `lib/legal.ts` must be
 bumped (it drives `TERMS_VERSION` and the effective date on both legal pages).
-**Needs attorney review before it ships.** The privacy policy change for the
-attribution cookie and the IP and user agent record (open question 2) should
-ride along in the same bump.
+**Needs attorney review before it ships.** The privacy policy gets an update in
+the same attorney review and the same bump: the IP address and user agent
+stored with the Terms record, and the 60 day `ds_ref` partner cookie. The code
+never edits `content/legal/*` on its own; the approved wording goes in as is.
+It is on the go-live checklist (9.7).
 
 ### 5.4 Webhook (`app/api/stripe/webhook/route.ts`)
 
@@ -1140,6 +1178,13 @@ in `components/admin/ui.tsx`, `StatusBadge`, `CopyButton` and
 Wordmark label shows the role: "Saga Admin" or "Saga Rep" ("Team Admin" or
 "Team Rep" with the default name).
 
+**Default share banner.** While the team has no default rep share
+(`default_rep_share_bps` is null), every portal page shows team admins a
+banner: "Set your reps' default share so their earnings show correctly." It
+links to the default share form on `/portal/team`. Reps never see it. In
+stage 1 that form sets the share effective now; stage 5 adds future dates and
+per-member overrides.
+
 | Route | Who | What |
 | --- | --- | --- |
 | `/portal` | All | Overview. Rep: active clients, monthly plan value, my earnings this month, my effective rate, things to follow up (drafts waiting on the client, invites not clicked, pending payments). TA adds: team commission this month, team net, a by-member table (book and earnings), "Clients with no rep". |
@@ -1164,9 +1209,9 @@ Account).
 | Route | What |
 | --- | --- |
 | `/admin/teams` (new) | All teams: name, active, members, active clients, monthly plan value, team commission this month. "New team". |
-| `/admin/teams/new` (new) | Team name (default "Team"), wholesale CPM (required, must be below the retail CPM), default rep share (required), first TA's name and email. Calls `create_team`, emails the TA. |
-| `/admin/teams/{id}` (new) | Everything a TA sees, plus: change wholesale CPM (now or from a future date, with its history), promote, demote, deactivate or reactivate any member, change a member's email or slug, deactivate or reactivate the team (with "Move this team's clients to": House by default, or another team), team history. |
-| `/admin/commissions` (new) | Monthly statement. Pick a month. One section per team: who to pay (the team's active TAs), team commission earned, reversals, net. Expand to see every payment (date, client, amount paid, base, retail CPM, wholesale CPM, team commission, rep, rep share, rep amount, team net) and every reversal (date, client, reason, amounts). House revenue total at the bottom for reference. CSV export of the whole statement or one team. No paid or unpaid status. |
+| `/admin/teams/new` (new) | Team name (default "Team"), wholesale CPM (required, must be below the retail CPM), first TA's name and email. No default rep share: the team admin sets it (6.2 banner). Calls `create_team`, emails the TA. |
+| `/admin/teams/{id}` (new) | Everything a TA sees, plus: payment contact email (DA only, any email, optional), change wholesale CPM (now or from a future date, with its history), promote, demote, deactivate or reactivate any member, change a member's email or slug, deactivate or reactivate the team (with "Move this team's clients to": House by default, or another team), team history. |
+| `/admin/commissions` (new) | Monthly statement. Pick a month. One section per team: who to pay (the payment contact email if set, otherwise the team's active TAs), team commission earned, reversals, net. Expand to see every payment (date, client, amount paid, base, retail CPM, wholesale CPM, team commission, rep, rep share, rep amount, team net) and every reversal (date, client, reason, amounts). House revenue total at the bottom for reference. CSV export of the whole statement or one team. No paid or unpaid status. |
 | `/admin/clients` (changed) | "Team" (any team or House) and "Rep" filters, a "Sold by" column, both in `parseClientsQuery` so CSV export matches. |
 | `/admin/clients/{id}` (changed) | "Sold by" panel: team, rep, how they came in, ownership history, Terms record (via, typed name, IP, time, version), Reassign (any team and member, or House). Note form gets a "Visible to the team" checkbox, off by default. |
 | `/admin/messages` (changed) | "Came through" line and a Team filter. |
@@ -1248,8 +1293,10 @@ row, so they never earn.
 1. Wholesale: team level, `kind = 'wholesale_cpm'`. Always found, because
    `create_team` dates the first row at the team's creation.
 2. Share: the member's latest `rep_share` row; if it exists and its value is
-   not null, use it. Otherwise the team's latest `rep_share` (always found, same
-   reason).
+   not null, use it. Otherwise the team's latest `rep_share`. That one is not
+   always found: a team has no default share until its team admin sets one
+   (answer 4). What a rep entry uses when no share is in effect at `paid_at`
+   is open question 1 in section 11.2; decide it before stage 5.
 
 ### 7.2 Reversals
 
@@ -1333,7 +1380,7 @@ commission, team net, margin, share percentage or another member's numbers.
 | --- | --- | --- | --- | --- |
 | 1 | Sign-in link (portal) | `/login` request by a member | Member | "Sign in to Saga on Dioshift", button, expires in 15 minutes. |
 | 2 | You've been added | DA creates a team, or a TA or DA invites a member | New member | "Jane Doe added you to Saga on Dioshift as a Saga Rep. Sign in at dioshift.com/login." |
-| 3 | Client started signup | Signup row created through the member | Rep, cc TAs | "Acme Plumbing started signing up for Growth. They haven't paid yet." |
+| 3 | Client started signup (confirmed: stays immediate) | Signup row created through the member | Rep, cc TAs | "Acme Plumbing started signing up for Growth. They haven't paid yet." |
 | 4 | First payment | `checkout.session.completed` | Rep, cc TAs | "Acme Plumbing is signed up and paid: Growth, $3,750 a month." |
 | 5 | Payment failed | First failure (`active` to `past_due`) | Rep, cc TAs | "Acme Plumbing's payment didn't go through. Their campaign is paused. You may want to reach out." |
 | 6 | Payment recovered | `past_due` to `active` | Rep, cc TAs | "Acme Plumbing paid. Their campaign is back on." |
@@ -1346,6 +1393,8 @@ commission, team net, margin, share percentage or another member's numbers.
 | 13 | Client assigned to you | Reassignment | New member, cc TAs | "Acme Plumbing is now your client." |
 | 14 | Team deactivated (team) | DA deactivates a team | The team's TAs | "Your Saga account on Dioshift is turned off. Contact Dioshift with questions." |
 | 15 | Team deactivated (Dioshift) | DA deactivates a team | `SIGNUP_NOTIFY_EMAILS` | "Saga was deactivated by jane@dioshift.com. 14 clients moved to House." |
+
+Emails 1, 2, 14 and 15 are built in stage 1.
 | 16 | Client confirmation (changed) | Existing, first payment | Client | Adds "Your rep: Mike Smith, Saga, mike@saga.com, (614) 555-0142" and the partner line (5.3). Reply-to becomes the rep and Dioshift. |
 | 17 | Admin signup notification (changed) | Existing | Dioshift | Adds "Sold by". |
 | 18 | Admin payment and cancel notices (changed) | Existing | Dioshift | Add "Sold by". |
@@ -1360,11 +1409,22 @@ Invite sending is rate limited per member (new `invite` limiter, 30 per hour).
 
 Replaces per-renewal emails.
 
-- **Schedule:** Vercel Cron, `0 14 2 * *` (14:00 UTC on the 2nd, which is 9 or
-  10 AM in New York), for the previous month. The 2nd, not the 1st, leaves a
-  day for late webhook retries on invoices paid on the last day of the month.
+- **Schedule: 9 AM New York on the 2nd** (confirmed), for the previous month.
+  Vercel Cron only knows UTC, so `vercel.json` lists two schedules, `0 13 2 * *`
+  and `0 14 2 * *`, and the route does nothing unless the hour in New York is
+  9 (13:00 UTC in daylight time, 14:00 UTC in standard time). The 2nd, not the
+  1st, leaves a day for late webhook retries on invoices paid on the last day
+  of the month. A manual run from `/admin/commissions` skips the hour check.
 - **Recipients:** every active member with something to report for the month
-  (a client, a payment or an entry). Others are recorded as `skipped`.
+  (a client, a payment or an entry). Others are recorded as `skipped`. The
+  team's monthly statement email goes to the team's `payment_contact_email`
+  when set (otherwise its active TAs).
+- **Dioshift admins get one combined summary** of all teams (each team's book,
+  team commission, reversals and net, plus House), sent once to every
+  Dioshift admin (the owner and active `admin_users`). They do not get copies
+  of the team or rep emails. Claimed the same way, so `monthly_summary_sends`
+  in stage 5 gets a nullable `member_id`, an `admin_email` column, a check
+  that exactly one of them is set, and a unique `(admin_email, period_month)`.
 - **Rep version** (built from a rep-only view type): book (active clients,
   monthly plan value), renewals that month (client, amount paid), my earnings
   (earned, reversed, net), effective rate. Link to `/portal/commissions`.
@@ -1384,46 +1444,63 @@ Replaces per-renewal emails.
 
 ---
 
-## 9. Build stages, test database and go-live
+## 9. Build stages, database tests and go-live
 
 Five stages. Each is safe to deploy alone: run its SQL first in the Supabase
-SQL Editor (production) and in `dioshift-test`, then deploy the code. Nothing
-a client sees changes until stage 2.
+SQL Editor (production; there is no separate test project), then deploy the
+code, then run the database scope tests (9.6). Nothing a client sees changes
+until stage 2.
 
 ### 9.1 Stage 1: Teams, members and shared sign-in
 
 **Included**
-- SQL: `reseller_teams`, `reseller_members`, `reseller_slug_history`,
+- SQL: `reseller_teams` (with `payment_contact_email`, and a nullable
+  `default_rep_share_bps`), `reseller_members`, `reseller_slug_history`,
   `reseller_rate_changes`, `reseller_activity`, `set_commission_rate`,
-  `create_team`.
+  `create_team`, `deactivate_team`, `reactivate_team`, `change_member_slug`.
 - `lib/auth/*`, `/login`, `/login/confirm`, old admin sign-in URLs redirect,
-  `proxy.ts`.
+  `proxy.ts`. The `/r/...` and `/i/...` matcher entries come with their routes
+  in stages 2 and 4.
 - Portal shell: layout, nav, `/portal` (empty states), `/portal/account`,
   `/portal/team` and `/portal/team/{id}` (invite reps and TAs, edit and
-  deactivate reps, rename team).
-- Admin: `/admin/teams`, `/admin/teams/new` (wholesale CPM and default share
-  required), `/admin/teams/{id}` (members, promote, demote, deactivate any
-  member). Nav items.
-- Emails 1, 2.
-- Vitest, unit tests, scope test harness and seed, lint rule.
-- `dioshift-test` project set up (9.6).
+  deactivate reps, rename team, default share effective now), and the default
+  share banner (6.2).
+- Admin: `/admin/teams`, `/admin/teams/new` (wholesale CPM required, no
+  default share), `/admin/teams/{id}` (members, invite, promote, demote,
+  deactivate any member, change a member's email or slug, default share
+  effective now, payment contact email, wholesale CPM history read only,
+  deactivate or reactivate the team with "Move this team's clients to", House
+  by default, team history). Nav items.
+- Emails 1, 2, 14 and 15.
+- `addAdmin` refuses an email that is an active member.
+- Vitest, unit tests, the guard test, lint rule, and the database scope test
+  harness (9.6) covering sessions, team and member scoping, and the
+  permission rules that exist so far.
 
-**SQL**: `supabase/2026-12-xx_teams_1_accounts.sql`.
+**SQL**: `supabase/2026-12-04_teams_1_accounts.sql`.
 **Env**: `PORTAL_SESSION_SECRET`.
 **Test**
 1. `npm test`, `npm run lint`, `npm run build`.
-2. Sign in as a DA at `/login`, land on `/admin`. `/admin/login` redirects.
-3. Create a team with a wholesale CPM of $25: refused. With $15 and a 50%
-   share: created, and `reseller_rate_changes` has two rows dated at the
-   team's `created_at`. Try to create one with no wholesale CPM: refused.
-4. Sign in as the TA (a second inbox), land on `/portal`, see "Team Admin".
-   Rename to "Saga", see "Saga Admin".
-5. As the TA, invite a rep and another TA. Deactivate the rep: their next page
+2. Run the SQL, deploy, then run the database scope tests (9.6).
+3. Sign in as a DA at `/login`, land on `/admin`. `/admin/login` redirects.
+4. Create a team with a wholesale CPM of $25: refused. With $15: created, and
+   `reseller_rate_changes` has one `wholesale_cpm` row dated at the team's
+   `created_at` and no `rep_share` row. Try to create one with no wholesale
+   CPM: refused.
+5. Sign in as the TA (a second inbox), land on `/portal`, see "Team Admin" and
+   the default share banner. Rename to "Saga", see "Saga Admin". Set the
+   default share to 50%: the banner goes away.
+6. As the TA, invite a rep and another TA. Deactivate the rep: their next page
    load goes to `/login`. Try to deactivate or demote the other TA: no button,
    and the action refuses if called directly.
-6. As the DA, demote and deactivate the second TA: works.
-7. Add an admin's email as a member, and a member's email as an admin: both
+7. As the DA, demote and deactivate the second TA: works. Set a payment
+   contact email.
+8. Add an admin's email as a member, and a member's email as an admin: both
    refused.
+9. As the DA, deactivate the team (House is the default): the TA's next page
+   load goes to `/login`, the TAs get email 14, `SIGNUP_NOTIFY_EMAILS` gets
+   email 15. Reactivate: the TA can sign in again; the rep deactivated in step
+   6 stays off.
 
 ### 9.2 Stage 2: Rep links, attribution and payment records
 
@@ -1432,8 +1509,10 @@ a client sees changes until stage 2.
   assignment trigger, `signup_assignments`, `contact_messages` columns,
   `signup_payments`.
 - `/r/...`, `ds_ref`, `lib/attribution.ts`, partner bar, signup "Your rep"
-  line, signup route stamping and Terms record (IP, user agent), Stripe
-  metadata, success page line.
+  line, signup route stamping and Terms record (IP, user agent, typed full
+  name on the self-serve review step), Stripe metadata, success page line.
+- `create or replace function deactivate_team` so it also moves the team's
+  clients (same signature as stage 1, see 1.5).
 - Contact form attribution, email 9.
 - `/portal/sell`, `/portal/sell/link` with QR, copy, share.
 - Webhook: mode guard, `recordPayment` for every paid invoice (from here on
@@ -1469,15 +1548,18 @@ a client sees changes until stage 2.
 ### 9.3 Stage 3: Clients in the portal and reassignment
 
 **Included**
-- SQL: `signup_notes` columns, `reassign_signup`, `deactivate_team`.
+- SQL: `signup_notes` columns, `reassign_signup`, and `create or replace`
+  of `deactivate_team` so moved clients get `signup_assignments` history rows.
 - `/portal/clients`, `/portal/clients/{id}`, team notes, history,
   `/portal/messages`, client CSV for TAs only.
 - Reassignment for TAs (in team) and DAs (anywhere, House into a team), email 13.
-- Team deactivation in admin with the "Move clients to" choice (House by
-  default), emails 14 and 15.
+- Team deactivation itself (with the "Move clients to" choice, emails 14 and
+  15) shipped in stage 1.
 - Deactivating a rep asks where their clients go (default "Team, no rep").
 - Admin note visibility checkbox; admin messages "Came through".
-- Full scope tests for every portal read and action.
+- Database scope tests extended to clients: the seed adds House and team
+  clients with "ZZ TEST" business names and `@example.test` emails, messages,
+  notes, and every portal client read and action is checked.
 
 **SQL**: `supabase/2026-12-xx_teams_3_clients.sql`.
 **Env**: none.
@@ -1492,7 +1574,8 @@ a client sees changes until stage 2.
    email 14, Dioshift got email 15. Reactivate: access returns, clients stay
    House.
 5. An internal note is hidden in the portal; a team note shows.
-6. `npm test` against `dioshift-test`: all scope tests pass.
+6. `npm run test:db` (with `ALLOW_DB_TESTS=true`, 9.6): all scope tests pass,
+   and `npm run test:db:cleanup` (dry run) afterwards finds nothing left.
 
 ### 9.4 Stage 4: Invites and rep-assisted signups
 
@@ -1563,27 +1646,48 @@ cron routes).
 9. Run the backfill dry run, then for real, then again: the second real run
    writes nothing.
 
-### 9.6 Test database: `dioshift-test`
+### 9.6 Database scope tests (against production)
 
-Scope tests run against a separate free Supabase project. No local Docker
-Supabase.
+There is no separate test database. The database scope tests run against the
+current production Supabase project (`SUPABASE_URL` and `SUPABASE_SECRET_KEY`
+from `.env.local`), and are built to be harmless there. Before go-live
+`scripts/launch-reset.mjs` (9.7) wipes the client tables anyway; the test
+harness cleans up after itself regardless.
 
-1. In Supabase, create a new project named **dioshift-test** (free plan) in the
-   same organization. Never put production data in it.
-2. In its SQL Editor, run every file in `supabase/` in order:
-   1. `streaming_signups.sql`
-   2. `2026-11-25_terms_and_past_due.sql`
-   3. `2026-11-27_admin.sql`
-   4. each `2026-12-xx_teams_*.sql` that exists, stage 1 first.
-   All are re-runnable, so running an earlier one again is harmless.
-3. Copy its URL and secret key into `.env.test.local` (already git-ignored by
-   `.env*`) as `TEST_SUPABASE_URL` and `TEST_SUPABASE_SECRET_KEY`.
-4. `npm test` loads `.env.test.local`, refuses to run if the test URL equals
-   `SUPABASE_URL`, reseeds the tables it owns before each run, and leaves
-   nothing else.
-5. After each new stage's SQL runs in production, run it in `dioshift-test`
-   too. Free projects pause after a week without use; unpause from the
-   dashboard before running tests.
+**Running them**
+- `npm test` runs unit tests only and never touches a database.
+- `npm run test:db` runs `tests/db/**`. It refuses to start unless
+  `ALLOW_DB_TESTS=true` is set in the shell for that one run. Never put it in
+  `.env.local` or Vercel; the harness ignores it if it comes from a file.
+  PowerShell:
+  `$env:ALLOW_DB_TESTS="true"; npm run test:db; Remove-Item Env:ALLOW_DB_TESTS`
+- Before each stage's tests, that stage's SQL must already be run.
+
+**Safety rules the harness follows**
+1. Every row it creates is clearly fake: team names start with `zz-test-`,
+   emails start with `zz-test-` and end in `@example.test`, business names
+   (stage 3) start with `ZZ TEST`. The harness records the id of every row it
+   creates, including the rows the code under test creates inside its teams.
+2. Before seeding, it checks that none of the slugs and emails it is about to
+   use already exist, and stops if any do.
+3. Teardown deletes only the recorded ids, child tables first, inside a
+   `finally` block so it runs even when tests fail. Before deleting it re-checks
+   each recorded team and member against the fake-name and email patterns, and
+   skips (and reports) anything that doesn't match. Never truncate, never
+   delete by pattern alone.
+4. It only touches dioshift-web tables, never a SaaS (Prisma) table, and never
+   `admin_users`. Tests that need an admin use an `@example.test` stand-in for
+   `ADMIN_BOOTSTRAP_EMAIL` inside the test process only.
+5. It never sends email (the Resend key is removed from the test process and
+   tests call the code below the Server Actions, which is where emails are
+   sent) and never calls Stripe.
+
+**Leftovers from a crashed run:** `npm run test:db:cleanup` lists rows that
+match **both** the fake-name pattern and the `@example.test` email (a team
+qualifies only if its name starts with `zz-test-` and every member's email
+matches), and their child rows. Dry run by default. With
+`ALLOW_DB_TESTS=true` in the shell, `npm run test:db:cleanup -- --execute`
+deletes exactly what the dry run listed.
 
 ### 9.7 Go-live
 
@@ -1614,20 +1718,27 @@ The database is wiped before go-live, so there is no test-data flag anywhere.
 - Safe to run again if interrupted.
 
 **Go-live steps**
-1. All five stages deployed, SQL run in production.
-2. Attorney-approved Terms and privacy wording live, `LEGAL_VERSION_DATE` bumped.
-3. `node --env-file=.env.local scripts/launch-reset.mjs` (dry run). Check the
-   project ref and counts.
-4. Run it with `--execute` (add `--delete-teams` if the teams were only for
+1. All five stages deployed, SQL run in production, each stage's database
+   scope tests passed.
+2. Attorney-approved Terms and privacy wording live, `LEGAL_VERSION_DATE`
+   bumped. The privacy policy update covers the IP address and user agent
+   stored with the Terms record and the 60 day `ds_ref` partner cookie (same
+   attorney review as the Terms partner line).
+3. `npm run test:db:cleanup` (dry run): nothing left from test runs. If
+   anything is listed, run it with `--execute` first.
+4. `node --env-file=.env.local scripts/launch-reset.mjs` (dry run). Check the
+   project ref and counts. This runs before go-live anyway, so anything a test
+   left behind in the client tables goes with it.
+5. Run it with `--execute` (add `--delete-teams` if the teams were only for
    testing), type the phrase.
-5. Switch `STRIPE_SECRET_KEY` to the live key and `STRIPE_WEBHOOK_SECRET` to
+6. Switch `STRIPE_SECRET_KEY` to the live key and `STRIPE_WEBHOOK_SECRET` to
    the live endpoint's secret in Vercel. The live endpoint lists all nine
    events (the six in `.env.example` plus the three refund and dispute events).
-6. Check the mode guard: the deploy log shows no "mode mismatch" warnings after
+7. Check the mode guard: the deploy log shows no "mode mismatch" warnings after
    a live test payment, and a test-mode event sent to production is ignored.
-7. Create the real teams (wholesale CPM and default share) and invite their
+8. Create the real teams (wholesale CPM; their TAs set the default share) and invite their
    TAs.
-8. Make one real low-value purchase through a rep link, confirm the row, the
+9. Make one real low-value purchase through a rep link, confirm the row, the
    emails and the commission entries, then refund it and confirm the
    reversals.
 
@@ -1672,32 +1783,33 @@ The database is wiped before go-live, so there is no test-data flag anywhere.
 
 ---
 
-## 11. Open questions
+## 11. Decisions and open questions
 
-Everything from the first draft is answered. These came up from the answers:
+### 11.1 Answered (2026-12-04)
 
-1. **Typed name for self-serve signups.** The plan requires the client's typed
-   name only on the rep-assisted review page, and records IP and user agent for
-   every signup. Should the public `/signup` form also ask for a typed name? It
-   adds a field to the step that converts.
-2. **Privacy policy.** Storing IP and user agent with the Terms record, and the
-   60 day `ds_ref` attribution cookie, should be mentioned in
-   `content/legal/privacy.md`. Include that in the attorney review along with
-   the partner line?
-3. **Who at the team Dioshift pays.** The statement lists all active TAs of a
-   team as the people to pay. If a team has several, do you want a "Payment
-   contact" field on the team (name and email, DA only) shown on the
-   statement?
-4. **Default rep share at team creation.** The DA must enter one when creating a
-   team. Should the form start at a suggested value (for example 50%), or stay
-   blank so it's always a deliberate choice?
-5. **Promoting reps.** Per fix D, only DAs can demote, so this plan also makes
-   promotion DA only (a TA can still invite a new TA). Is that right, or
-   should TAs be able to promote one of their reps?
-6. **Monthly summary timing.** 9 AM New York on the 2nd of each month for the
-   previous month. OK? And should DAs get a copy of each team's summary, or is
-   the statement page enough?
-7. **"Client started signup" email (#3).** Your list of right-away emails named
-   first payment, failed, recovered and canceled. The plan still sends "started
-   signup, not paid yet" right away because it prompts a follow-up. Keep it,
-   or move it into the monthly summary?
+1. **Typed name for self-serve signups:** required on the `/signup` review
+   step too, stored in `terms_accepted_name`. Built in stage 2 (5.1).
+2. **Privacy policy:** updated for the IP address, user agent and the 60 day
+   partner cookie, in the same attorney review as the Terms. On the go-live
+   checklist (9.7). The code doesn't edit the legal files.
+3. **Payment contact:** `reseller_teams.payment_contact_email` (nullable), set
+   only by Dioshift admins, any email. It receives the team's monthly
+   statement email in stage 5 (8.2). Built in stage 1.
+4. **Default rep share at creation:** not asked for. Until a team admin sets
+   it, the portal shows team admins a banner (6.2). `default_rep_share_bps` is
+   nullable and `create_team` writes no `rep_share` row (1.2, 1.5).
+5. **Promoting reps:** Dioshift admins only. Confirmed.
+6. **Monthly summary:** 9 AM New York on the 2nd. Dioshift admins get one
+   combined summary of all teams, not copies of each email (8.2).
+7. **"Client started signup" email (#3):** stays immediate.
+
+### 11.2 Open
+
+1. **Rep share not set when a payment comes in.** Because a team starts with
+   no default share (answer 4), a rep's client could pay before the team admin
+   sets one. Ledger entries are never rewritten, so the choice matters.
+   Options: (a) write the rep entry at 0% and show "share not set" on the
+   statement; (b) write no rep entry for that payment (all of it counts as team
+   net); (c) hold the payment's entries until the share is set, then write them
+   with the share in effect at that point. Decide before stage 5. Until then
+   the banner keeps it unlikely.

@@ -7,7 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "build:map": "node scripts/build-ohio-map.mjs"
+    "build:map": "node scripts/build-ohio-map.mjs",
+    "test": "vitest run",
+    "test:db": "vitest run --config vitest.db.config.mts",
+    "test:db:cleanup": "node --env-file=.env.local scripts/test-db-cleanup.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
@@ -35,6 +38,7 @@
     "tailwindcss": "4.3.3",
     "topojson-client": "^3.1.0",
     "typescript": "^5",
-    "us-atlas": "^3.0.1"
+    "us-atlas": "^3.0.1",
+    "vitest": "^3.2.7"
   }
 }

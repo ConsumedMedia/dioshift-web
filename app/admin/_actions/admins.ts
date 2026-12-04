@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { isOwner, normalizeEmail, requireAdmin } from "@/lib/admin/auth";
+import { isActiveMemberEmail } from "@/lib/auth/accounts";
 import { sendAdminAccessGranted } from "@/lib/emails/admin";
 import { getSiteUrl } from "@/lib/site-url";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
@@ -21,6 +22,16 @@ export async function addAdmin(_prev: AdminFormState, formData: FormData): Promi
   }
   const email = normalizeEmail(parsed.data.email);
   if (isOwner(email)) return { status: "error", message: "That email is the owner and already has access." };
+
+  // One email, one account: a team member can't also be a Dioshift admin.
+  try {
+    if (await isActiveMemberEmail(email)) {
+      return { status: "error", message: `${email} is a team member. One email can't be both a team member and a Dioshift admin.` };
+    }
+  } catch (err) {
+    console.error("[admin] Could not check team members:", err);
+    return { status: "error", message: "Something went wrong. Please try again." };
+  }
 
   const db = getSupabaseAdmin();
   const { data: existing, error: lookupError } = await db
@@ -45,10 +56,10 @@ export async function addAdmin(_prev: AdminFormState, formData: FormData): Promi
 
   refresh();
   try {
-    await sendAdminAccessGranted(email, session.email, `${getSiteUrl()}/admin/login`);
+    await sendAdminAccessGranted(email, session.email, `${getSiteUrl()}/login`);
   } catch (err) {
     console.error("[admin] Could not send the access email:", err);
-    return { status: "ok", message: `Added ${email}, but the email to them didn't send. Let them know to sign in at /admin/login.` };
+    return { status: "ok", message: `Added ${email}, but the email to them didn't send. Let them know to sign in at /login.` };
   }
   return { status: "ok", message: `Added ${email}. We emailed them a link to the sign-in page.` };
 }

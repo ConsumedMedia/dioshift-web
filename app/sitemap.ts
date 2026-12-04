@@ -6,7 +6,7 @@ import { absoluteUrl } from "@/lib/site-config";
 type Entry = MetadataRoute.Sitemap[number];
 
 /**
- * Every public page. /signup/success, /signup/resume, /admin and /api are
+ * Every public page. /signup/success, /signup/resume, /admin, /portal, /login and /api are
  * left out on purpose: they're noindex and blocked in robots.txt.
  */
 const PAGES: Array<{ path: string } & Omit<Entry, "url">> = [

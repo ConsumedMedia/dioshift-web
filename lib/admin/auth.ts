@@ -8,7 +8,7 @@ import {
   SESSION_MAX_AGE_SECONDS,
   signSessionToken,
   verifySessionToken,
-} from "@/lib/admin/session-token";
+} from "@/lib/auth/session-token";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
 /*
@@ -77,10 +77,10 @@ export const getAdminSession = cache(async (): Promise<AdminSession | null> => {
   return { email: normalizeEmail(email) };
 });
 
-/** Use at the top of every admin page, Server Action and Route Handler. Redirects to /admin/login when signed out. */
+/** Use at the top of every admin page, Server Action and Route Handler. Redirects to /login when signed out. */
 export async function requireAdmin(): Promise<AdminSession> {
   const session = await getAdminSession();
-  if (!session) redirect("/admin/login");
+  if (!session) redirect("/login");
   return session;
 }
 

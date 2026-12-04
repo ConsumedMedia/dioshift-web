@@ -1,7 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { Suspense } from "react";
-import { AdminNav } from "@/components/admin/AdminNav";
 import { Skeleton } from "@/components/admin/ui";
+import { PanelNav, type PanelNavItem } from "@/components/panel/PanelNav";
 import { requireAdmin } from "@/lib/admin/auth";
 import { countUnreadMessages } from "@/lib/admin/data";
 
@@ -35,12 +35,22 @@ async function Shell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative z-10 flex min-h-dvh flex-1 flex-col">
-      <AdminNav email={session.email} unread={unread} />
+      <PanelNav homeHref="/admin" label="Admin" areaName="Admin" items={adminNavItems(unread)} email={session.email} />
       <main className="flex-1 px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-5 md:ml-60 md:px-8 md:pb-10 md:pt-8">
         <div className="mx-auto w-full max-w-6xl">{children}</div>
       </main>
     </div>
   );
+}
+
+function adminNavItems(unread: number): PanelNavItem[] {
+  return [
+    { href: "/admin", label: "Overview", icon: "overview" },
+    { href: "/admin/clients", label: "Clients", icon: "clients" },
+    { href: "/admin/messages", label: "Messages", icon: "messages", badge: unread },
+    { href: "/admin/teams", label: "Teams", icon: "teams" },
+    { href: "/admin/admins", label: "Admins", icon: "admins" },
+  ];
 }
 
 function ShellFallback() {

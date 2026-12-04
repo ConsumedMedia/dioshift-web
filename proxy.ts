@@ -11,6 +11,7 @@ export const config = {
     "/api/portal/:path*",
     "/login",
     "/login/:path*",
+    "/r/:path*",
   ],
 };
 
@@ -23,6 +24,10 @@ export async function proxy(request: NextRequest) {
     return portalGate(request);
   }
   if (pathname === "/login" || pathname.startsWith("/login/")) {
+    return privateHeaders(NextResponse.next());
+  }
+  // Rep links (app/r): never indexed, no referrer leaves the site. The route sets the cookie.
+  if (pathname === "/r" || pathname.startsWith("/r/")) {
     return privateHeaders(NextResponse.next());
   }
   return industry404(request);

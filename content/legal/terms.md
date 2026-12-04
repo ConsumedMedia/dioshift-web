@@ -8,6 +8,8 @@ These Terms of Service ("Terms") are an agreement between you and Dioshift LLC, 
 
 Dioshift is a service for businesses. You must be at least 18 years old and authorized to sign up on behalf of the business you name. "You" means both you and that business.
 
+You may sign up through an authorized Dioshift partner. Your agreement is with Dioshift LLC. Partners can't change these Terms or promise results.
+
 ## 2. What we do
 
 We place your :30 commercial in streaming TV ad inventory through our advertising partners, targeted to the location and audience details you give us. Ads run inside streaming apps on smart TVs and streaming devices. We don't promise placement in any specific app, channel, program or time of day, and we don't promise any particular business result, such as calls, visits or sales.

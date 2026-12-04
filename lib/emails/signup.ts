@@ -5,6 +5,7 @@ import { missingEnv } from "@/lib/env";
 import { formatImpressions, formatPrice, getPackageById } from "@/lib/packages";
 import type { SignupRow } from "@/lib/signups";
 import { stripeDashboardUrl } from "@/lib/stripe";
+import { hasOwnTeamName } from "@/lib/teams/names";
 
 /*
  * Signup emails. Same look as the contact form email (app/api/contact/route.ts):
@@ -34,7 +35,7 @@ function assertEmailConfigured() {
   }
 }
 
-async function send(message: { to: string[]; replyTo: string; subject: string; html: string; text: string }) {
+async function send(message: { to: string[]; replyTo: string | string[]; subject: string; html: string; text: string }) {
   const { error } = await getResend().emails.send({
     from: process.env.CONTACT_FROM_EMAIL!.trim(),
     ...message,
@@ -162,7 +163,28 @@ function creativeNote(row: SignupRow): string {
     : "We'll review the commercial you sent and let you know if anything needs to change.";
 }
 
-export function renderClientConfirmation(row: SignupRow) {
+/**
+ * The partner line (plan 5.3), word for word as in the Terms of Service.
+ * Needs attorney review before it ships; change it only to the approved wording.
+ */
+export const PARTNER_LINE =
+  "You may sign up through an authorized Dioshift partner. Your agreement is with Dioshift LLC. Partners can't change these Terms or promise results.";
+
+/** The team and rep a client signed up through, for their confirmation email. */
+export interface ClientPartner {
+  teamName: string;
+  /** Null when the client has no active rep (team only). */
+  rep: { name: string; email: string; phone: string | null } | null;
+}
+
+/** "Mike Smith, Saga, mike@saga.com, (614) 555-0142", or "Saga" with no active rep. Null when there's nothing to name. */
+export function partnerContactLine(partner: ClientPartner): string | null {
+  const team = hasOwnTeamName(partner.teamName) ? partner.teamName : null;
+  if (!partner.rep) return team;
+  return [partner.rep.name, team, partner.rep.email, partner.rep.phone?.trim() || null].filter(Boolean).join(", ");
+}
+
+export function renderClientConfirmation(row: SignupRow, partner: ClientPartner | null = null) {
   const subject = "You're signed up for Dioshift Streaming TV";
   const startDate = longDate(row.paid_at);
   const summary: Rows = [
@@ -174,6 +196,8 @@ export function renderClientConfirmation(row: SignupRow) {
   if (row.creative_status === "have" && row.creative_link && isHttpUrl(row.creative_link)) {
     summary.push(["Your commercial", { text: row.creative_link, href: row.creative_link }]);
   }
+  const partnerContact = partner ? partnerContactLine(partner) : null;
+  if (partner && partnerContact) summary.push([partner.rep ? "Your rep" : "Your team", partnerContact]);
 
   const name = firstName(row.contact_name);
   const intro = `Thanks for signing up ${row.business_name} for Dioshift Streaming TV. ${
@@ -198,6 +222,7 @@ export function renderClientConfirmation(row: SignupRow) {
         </ol>
         <p style="${P}">${escapeHtml(creativeNote(row))}</p>
         <p style="${P}margin-bottom:0;">${escapeHtml(help)}</p>
+        ${partner ? `<p style="${P}margin:14px 0 0;font-size:13px;color:#6b7280;">${escapeHtml(PARTNER_LINE)}</p>` : ""}
       </div>`,
     footer: `You're billed ${escapeHtml(money(row.monthly_price_cents))} each month on the same date you signed up.`,
   });
@@ -215,6 +240,7 @@ export function renderClientConfirmation(row: SignupRow) {
     creativeNote(row),
     "",
     help,
+    ...(partner ? ["", PARTNER_LINE] : []),
   ].join("\n");
 
   return { subject, html, text };
@@ -224,7 +250,7 @@ export function renderClientConfirmation(row: SignupRow) {
 // Admin notification
 // ---------------------------------------------------------------------------
 
-function adminSections(row: SignupRow): Array<[string, Rows]> {
+function adminSections(row: SignupRow, soldBy: string | null): Array<[string, Rows]> {
   const pkg = getPackageById(row.package_id);
   const website: Cell = row.website
     ? isHttpUrl(row.website)
@@ -255,6 +281,7 @@ function adminSections(row: SignupRow): Array<[string, Rows]> {
     [
       "Package",
       [
+        ...(soldBy ? ([["Sold by", soldBy]] as Rows) : []),
         ["Package", pkg ? `${pkg.label} (${row.package_id})` : row.package_id],
         ["Impressions", `${formatImpressions(row.impressions)} / month`],
         ["Monthly price", money(row.monthly_price_cents)],
@@ -264,6 +291,7 @@ function adminSections(row: SignupRow): Array<[string, Rows]> {
         ["Signed up", dateTime(row.created_at)],
         ["Terms accepted", dateTime(row.terms_accepted_at)],
         ["Terms version", row.terms_version ?? "Not recorded"],
+        ...(row.terms_accepted_name ? ([["Terms signed as", row.terms_accepted_name]] as Rows) : []),
         ["Signup ID", row.id],
       ],
     ],
@@ -304,9 +332,9 @@ function adminSections(row: SignupRow): Array<[string, Rows]> {
   ];
 }
 
-export function renderAdminNotification(row: SignupRow) {
+export function renderAdminNotification(row: SignupRow, soldBy: string | null = null) {
   const subject = `New Streaming TV signup: ${row.business_name} (${packageShort(row)})`;
-  const sections = adminSections(row);
+  const sections = adminSections(row, soldBy);
   const needsCreative = row.creative_status === "need";
 
   const html = layout({
@@ -332,16 +360,22 @@ export function renderAdminNotification(row: SignupRow) {
 /**
  * Sends the client confirmation and the admin notification for a newly paid
  * signup. Each is attempted even if the other fails; throws afterward if
- * either failed.
+ * either failed. With a partner, the client's confirmation names their rep,
+ * adds the partner line, and replies go to the rep and Dioshift.
  */
-export async function sendSignupEmails(row: SignupRow): Promise<void> {
+export async function sendSignupEmails(
+  row: SignupRow,
+  extras: { partner?: ClientPartner | null; soldBy?: string | null } = {},
+): Promise<void> {
   assertEmailConfigured();
   const admins = notifyEmails();
-  const client = renderClientConfirmation(row);
-  const admin = renderAdminNotification(row);
+  const partner = extras.partner ?? null;
+  const client = renderClientConfirmation(row, partner);
+  const admin = renderAdminNotification(row, extras.soldBy ?? null);
+  const clientReplyTo = partner?.rep ? [partner.rep.email, admins[0]] : admins[0];
 
   const results = await Promise.allSettled([
-    send({ to: [row.email], replyTo: admins[0], ...client }),
+    send({ to: [row.email], replyTo: clientReplyTo, ...client }),
     send({ to: admins, replyTo: row.email, ...admin }),
   ]);
   const failures = results.flatMap((r, i) =>
@@ -387,6 +421,7 @@ export async function sendSubscriptionCanceledNotice(input: {
   customerId: string | null;
   subscriptionId: string;
   canceledAt: Date;
+  soldBy?: string | null;
 }): Promise<void> {
   assertEmailConfigured();
   const business = input.signup?.business_name ?? input.businessName;
@@ -395,6 +430,7 @@ export async function sendSubscriptionCanceledNotice(input: {
     lead: `The Streaming TV subscription for ${business} was canceled. The signup is now marked canceled.`,
     rows: [
       ...signupRows(input.signup, business),
+      ...(input.soldBy ? ([["Sold by", input.soldBy]] as Rows) : []),
       ["Canceled", dateTime(input.canceledAt)],
       ...stripeLinks({ customerId: input.customerId, subscriptionId: input.subscriptionId }),
     ],
@@ -515,10 +551,11 @@ function adminEmail({ heading, alert, lead, rows }: { heading: string; alert: st
   return { html, text };
 }
 
-function adminPackageRows(row: SignupRow): Rows {
+function adminPackageRows(row: SignupRow, soldBy: string | null): Rows {
   const pkg = getPackageById(row.package_id);
   return [
     ["Business", row.business_name],
+    ...(soldBy ? ([["Sold by", soldBy]] as Rows) : []),
     ["Package", `${pkg ? `${pkg.label}, ` : ""}${packageShort(row)}`],
   ];
 }
@@ -554,14 +591,14 @@ export function renderClientPaymentFailed(row: SignupRow, inv: PaymentInvoice) {
   return { subject: "Action needed: update your payment for Dioshift", html, text };
 }
 
-export function renderAdminPaymentFailed(row: SignupRow, inv: PaymentInvoice, client: ClientEmailResult) {
+export function renderAdminPaymentFailed(row: SignupRow, inv: PaymentInvoice, client: ClientEmailResult, soldBy: string | null = null) {
   const payUrl = safePayUrl(inv);
   const { html, text } = adminEmail({
     heading: "Payment failed",
     alert: "Pause this campaign until payment clears.",
     lead: `A renewal payment for ${row.business_name} didn't go through. The signup is now marked past_due. You'll get a "Payment recovered" email when it's paid.`,
     rows: [
-      ...adminPackageRows(row),
+      ...adminPackageRows(row, soldBy),
       ["Amount due", money(inv.amountCents)],
       ...adminContactRows(row),
       ...(inv.attemptCount ? ([["Attempt", String(inv.attemptCount)]] as Rows) : []),
@@ -596,13 +633,13 @@ export function renderClientPaymentRecovered(row: SignupRow, inv: PaymentInvoice
   return { subject: "Payment received. Your campaign is back on.", html, text };
 }
 
-export function renderAdminPaymentRecovered(row: SignupRow, inv: PaymentInvoice, client: ClientEmailResult) {
+export function renderAdminPaymentRecovered(row: SignupRow, inv: PaymentInvoice, client: ClientEmailResult, soldBy: string | null = null) {
   const { html, text } = adminEmail({
     heading: "Payment recovered",
     alert: "Resume this campaign and deliver this month's full impressions.",
     lead: `${row.business_name} paid their past due invoice. The signup is active again.`,
     rows: [
-      ...adminPackageRows(row),
+      ...adminPackageRows(row, soldBy),
       ["Amount paid", money(inv.amountCents)],
       ...adminContactRows(row),
       ["Payment failed", row.last_payment_failed_at ? dateTime(row.last_payment_failed_at) : "Unknown"],
@@ -656,21 +693,21 @@ async function sendClientThenAdmin(
 }
 
 /** First failed renewal: tell the client how to pay, tell the admins to pause the campaign. */
-export function sendPaymentFailedEmails(row: SignupRow, inv: PaymentInvoice): Promise<void> {
+export function sendPaymentFailedEmails(row: SignupRow, inv: PaymentInvoice, soldBy: string | null = null): Promise<void> {
   return sendClientThenAdmin(
     row,
     () => renderClientPaymentFailed(row, inv),
-    (client) => renderAdminPaymentFailed(row, inv, client),
+    (client) => renderAdminPaymentFailed(row, inv, client, soldBy),
     "payment failed",
   );
 }
 
 /** A past_due invoice was paid: tell the client it's back on, tell the admins to resume. */
-export function sendPaymentRecoveredEmails(row: SignupRow, inv: PaymentInvoice): Promise<void> {
+export function sendPaymentRecoveredEmails(row: SignupRow, inv: PaymentInvoice, soldBy: string | null = null): Promise<void> {
   return sendClientThenAdmin(
     row,
     () => renderClientPaymentRecovered(row, inv),
-    (client) => renderAdminPaymentRecovered(row, inv, client),
+    (client) => renderAdminPaymentRecovered(row, inv, client, soldBy),
     "payment recovered",
   );
 }

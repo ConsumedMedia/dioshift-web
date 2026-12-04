@@ -2,6 +2,7 @@ import "server-only";
 import { CAMPAIGN } from "@/lib/admin/status";
 import { formatCents, formatCount, formatDate } from "@/lib/admin/format";
 import { getPackageById } from "@/lib/packages";
+import { ATTRIBUTION_SOURCE_LABELS } from "@/lib/teams/names";
 import type { CampaignStatus } from "@/lib/signups";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
@@ -18,6 +19,7 @@ export type ActivityActor = string;
 export const ACTIVITY_ACTIONS = [
   "signup_created",
   "payment_succeeded",
+  "payment_received",
   "payment_failed",
   "payment_recovered",
   "subscription_canceled",
@@ -74,6 +76,7 @@ const campaignLabel = (value: unknown) => CAMPAIGN[str(value) as CampaignStatus]
 export const ACTIVITY_LABELS: Record<ActivityAction, string> = {
   signup_created: "Signed up",
   payment_succeeded: "First payment received",
+  payment_received: "Payment received",
   payment_failed: "Payment failed",
   payment_recovered: "Payment recovered",
   subscription_canceled: "Subscription ended",
@@ -97,10 +100,12 @@ export function describeActivity(entry: Pick<ActivityEntry, "action" | "details"
       const parts = [
         pkg ? `${pkg.label}, ${formatCount(pkg.impressions)} impressions` : str(d.package),
         typeof d.price_cents === "number" && `${formatCents(d.price_cents)} / month`,
+        str(d.source) && str(d.source) !== "house" && `Came in by: ${ATTRIBUTION_SOURCE_LABELS[str(d.source)] ?? str(d.source)}`,
       ];
       return { title: ACTIVITY_LABELS.signup_created, detail: parts.filter(Boolean).join(", ") || undefined };
     }
     case "payment_succeeded":
+    case "payment_received":
     case "payment_failed":
     case "payment_recovered":
       return {

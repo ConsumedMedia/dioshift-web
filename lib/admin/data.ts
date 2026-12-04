@@ -66,6 +66,30 @@ export async function listActivity(signupId: string): Promise<ActivityEntry[]> {
   return (data ?? []) as ActivityEntry[];
 }
 
+/** One period of ownership (public.signup_assignments). No row for a moment = House. */
+export interface SignupAssignment {
+  id: string;
+  signup_id: string;
+  team_id: string | null;
+  rep_id: string | null;
+  started_at: string;
+  ended_at: string | null;
+  assigned_by: string;
+  reason: "signup" | "reassigned" | "rep_deactivated" | "team_deactivated";
+}
+
+/** Who owned a client and when, oldest first. */
+export async function listAssignments(signupId: string): Promise<SignupAssignment[]> {
+  const { data, error } = await getSupabaseAdmin()
+    .from("signup_assignments")
+    .select("*")
+    .eq("signup_id", signupId)
+    .order("started_at", { ascending: true })
+    .limit(MAX_ACTIVITY);
+  if (error) throw new Error(`Could not load ownership history for ${signupId}: ${error.message}`);
+  return (data ?? []) as SignupAssignment[];
+}
+
 // ---------------------------------------------------------------------------
 // Messages
 // ---------------------------------------------------------------------------

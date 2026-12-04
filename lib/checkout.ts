@@ -5,9 +5,17 @@ import { getSiteUrl } from "@/lib/site-url";
 import { STRIPE_SOURCE, getStripe } from "@/lib/stripe";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
 
-type CheckoutSignup = Pick<
+export type CheckoutSignup = Pick<
   SignupRow,
-  "id" | "email" | "business_name" | "package_id" | "impressions" | "monthly_price_cents" | "stripe_checkout_session_id"
+  | "id"
+  | "email"
+  | "business_name"
+  | "package_id"
+  | "impressions"
+  | "monthly_price_cents"
+  | "stripe_checkout_session_id"
+  | "team_id"
+  | "rep_id"
 >;
 
 /**
@@ -16,6 +24,12 @@ type CheckoutSignup = Pick<
  *
  * The price comes from the row, which the server computed from
  * lib/packages.ts. Nothing about price is ever taken from the browser.
+ *
+ * Stripe stays plain Dioshift: the product name, description and receipts
+ * never mention a team or rep. Only the team and rep ids go in the metadata
+ * (empty for House), for reading in the Stripe dashboard. The webhook never
+ * uses them for commissions; signup_assignments is the record of who owned
+ * the client when.
  */
 export async function createCheckoutSession(signup: CheckoutSignup): Promise<string> {
   const stripe = getStripe();
@@ -35,6 +49,8 @@ export async function createCheckoutSession(signup: CheckoutSignup): Promise<str
     package_id: signup.package_id,
     // Stripe caps metadata values at 500 characters.
     business_name: signup.business_name.slice(0, 500),
+    team_id: signup.team_id ?? "",
+    rep_id: signup.rep_id ?? "",
   };
 
   const session = await stripe.checkout.sessions.create({

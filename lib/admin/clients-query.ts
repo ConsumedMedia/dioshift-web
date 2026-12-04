@@ -21,8 +21,15 @@ const one = (value: unknown) => (Array.isArray(value) ? value[0] : value);
 const optionalEnum = <T extends string>(values: readonly T[]) =>
   z.preprocess(one, z.enum(values as [T, ...T[]]).optional().catch(undefined));
 
+/** "house" or a team id. */
+const teamFilter = z.preprocess(one, z.union([z.literal("house"), z.uuid()]).optional().catch(undefined));
+/** "none" (a team client with no rep) or a member id. */
+const repFilter = z.preprocess(one, z.union([z.literal("none"), z.uuid()]).optional().catch(undefined));
+
 const clientsQuerySchema = z.object({
   q: z.preprocess(one, z.string().trim().max(100).optional().catch(undefined)),
+  team: teamFilter,
+  rep: repFilter,
   billing: optionalEnum<BillingKey>(BILLING_KEYS),
   campaign: optionalEnum<CampaignStatus>(CAMPAIGN_STATUSES),
   creative: optionalEnum(["have", "need"] as const),
@@ -31,6 +38,10 @@ const clientsQuerySchema = z.object({
 
 export interface ClientsQuery {
   q: string;
+  /** "house" (no team) or a team id. */
+  team?: string;
+  /** "none" (team client with no rep) or a member id. */
+  rep?: string;
   billing?: BillingKey;
   campaign?: CampaignStatus;
   creative?: "have" | "need";
@@ -43,6 +54,8 @@ export function parseClientsQuery(input: Record<string, string | string[] | unde
   const parsed = clientsQuerySchema.parse(raw);
   return {
     q: parsed.q ?? "",
+    team: parsed.team?.toLowerCase(),
+    rep: parsed.rep?.toLowerCase(),
     billing: parsed.billing,
     campaign: parsed.campaign,
     creative: parsed.creative,
@@ -54,6 +67,8 @@ export function parseClientsQuery(input: Record<string, string | string[] | unde
 export function clientsQueryString(query: ClientsQuery): string {
   const params = new URLSearchParams();
   if (query.q) params.set("q", query.q);
+  if (query.team) params.set("team", query.team);
+  if (query.rep) params.set("rep", query.rep);
   if (query.billing) params.set("billing", query.billing);
   if (query.campaign) params.set("campaign", query.campaign);
   if (query.creative) params.set("creative", query.creative);
@@ -63,7 +78,7 @@ export function clientsQueryString(query: ClientsQuery): string {
 }
 
 export function hasFilters(query: ClientsQuery): boolean {
-  return Boolean(query.q || query.billing || query.campaign || query.creative);
+  return Boolean(query.q || query.team || query.rep || query.billing || query.campaign || query.creative);
 }
 
 /**
@@ -88,6 +103,10 @@ export function filterClients<T extends SignupRow>(rows: T[], query: ClientsQuer
       const phoneMatch = digits !== "" && (row.phone ?? "").replace(/\D/g, "").includes(digits);
       if (!haystack.includes(needle) && !phoneMatch) return false;
     }
+    if (query.team === "house" && row.team_id) return false;
+    if (query.team && query.team !== "house" && row.team_id !== query.team) return false;
+    if (query.rep === "none" && (!row.team_id || row.rep_id)) return false;
+    if (query.rep && query.rep !== "none" && row.rep_id !== query.rep) return false;
     if (query.billing && billingKey(row, now) !== query.billing) return false;
     if (query.campaign && campaignStatus(row) !== query.campaign) return false;
     if (query.creative && row.creative_status !== query.creative) return false;

@@ -1,12 +1,15 @@
 import { requireAdmin } from "@/lib/admin/auth";
 import { filterClients, parseClientsQuery } from "@/lib/admin/clients-query";
 import { listSignups } from "@/lib/admin/data";
+import { loadOwnerDirectory, memberName, soldByOf, type OwnerDirectory } from "@/lib/admin/sold-by";
 import { ymdInNewYork } from "@/lib/admin/format";
 import { BILLING, billingKey } from "@/lib/admin/status";
 
 /**
  * GET /api/admin/clients/export?<same query as /admin/clients>
- * Downloads the filtered clients list as CSV, with every signup column.
+ * Downloads the filtered clients list as CSV, with every signup column, plus
+ * the billing label and who sold each client (same Team and Rep filters as
+ * the list, through parseClientsQuery).
  */
 
 /** Column order for the known fields; any column added later is appended after these. */
@@ -52,6 +55,14 @@ const COLUMNS = [
   "launched_at",
   "cancel_requested_at",
   "cancel_effective_at",
+  "team_id",
+  "rep_id",
+  "attribution_source",
+  "attributed_member_id",
+  "terms_accepted_via",
+  "terms_accepted_name",
+  "terms_accepted_ip",
+  "terms_accepted_user_agent",
 ];
 
 function cell(value: unknown): string {
@@ -67,8 +78,9 @@ export async function GET(request: Request) {
 
   const query = parseClientsQuery(new URL(request.url).searchParams);
   let rows;
+  let directory: OwnerDirectory;
   try {
-    rows = await listSignups();
+    [rows, directory] = await Promise.all([listSignups(), loadOwnerDirectory()]);
   } catch (err) {
     console.error("[admin] CSV export failed:", err);
     return new Response("Could not load clients. Please try again.", { status: 500 });
@@ -81,10 +93,16 @@ export async function GET(request: Request) {
   const columns = [...COLUMNS, ...[...extra].sort()];
 
   const lines = [
-    [...columns, "billing_display"].join(","),
+    [...columns, "billing_display", "sold_by", "team_name", "rep_name"].join(","),
     ...filtered.map((row) => {
       const record = row as unknown as Record<string, unknown>;
-      return [...columns.map((c) => cell(record[c])), cell(BILLING[billingKey(row, now)].label)].join(",");
+      return [
+        ...columns.map((c) => cell(record[c])),
+        cell(BILLING[billingKey(row, now)].label),
+        cell(soldByOf(row, directory)),
+        cell(row.team_id ? (directory.teams.get(row.team_id)?.name ?? "") : ""),
+        cell(memberName(row.rep_id, directory)),
+      ].join(",");
     }),
   ];
 

@@ -34,7 +34,14 @@ function validate(values: FormValues): Errors {
 
 type Status = "idle" | "sending" | "error";
 
-export function SignupForm({ initialPackageId }: { initialPackageId?: PackageId }) {
+export function SignupForm({
+  initialPackageId,
+  repLine,
+}: {
+  initialPackageId?: PackageId;
+  /** "Your rep: Mike Smith, Saga" when the visitor came through a rep link. Display only: the server decides attribution. */
+  repLine?: string;
+}) {
   const [values, setValues] = useState<FormValues>(() =>
     initialValues(initialPackageId ?? POPULAR_PACKAGE.id),
   );
@@ -201,6 +208,9 @@ export function SignupForm({ initialPackageId }: { initialPackageId?: PackageId 
     <div className="relative mx-auto grid w-full max-w-6xl items-start gap-8 px-4 pb-20 sm:px-6 sm:pb-28 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10 lg:px-8">
       <div ref={topRef} className="min-w-0 scroll-mt-24">
         <Card className="p-5 sm:p-8">
+          {repLine && (
+            <p className="mb-5 rounded-lg border border-accent/25 bg-accent/[0.07] px-3 py-2 text-sm font-medium text-text">{repLine}</p>
+          )}
           <Progress step={step} onJump={goTo} />
 
           <form ref={formRef} onSubmit={onSubmit} noValidate className="mt-8" aria-labelledby="signup-step-title">
@@ -247,7 +257,7 @@ export function SignupForm({ initialPackageId }: { initialPackageId?: PackageId 
             )}
 
             <div className="mt-8 space-y-4 border-t border-border pt-6">
-              <MobileOrderSummary pkg={pkg} />
+              <MobileOrderSummary pkg={pkg} repLine={repLine} />
 
               <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
                 {step > 0 ? (
@@ -290,7 +300,7 @@ export function SignupForm({ initialPackageId }: { initialPackageId?: PackageId 
       </div>
 
       <aside aria-label="Order summary" className="sticky top-24 hidden lg:block">
-        <OrderSummary pkg={pkg} />
+        <OrderSummary pkg={pkg} repLine={repLine} />
         <p className="mt-4 px-1 text-sm leading-relaxed text-text-muted">
           No long-term contract. Change your plan or cancel anytime. We ask for 30 days&apos; notice.
         </p>

@@ -8,6 +8,7 @@ import {
   RADIUS_MAX,
   RADIUS_MIN,
   US_STATES,
+  TERMS_NAME_MAX,
   todayLocalISO,
   withProtocol,
   type AgeRange,
@@ -704,6 +705,7 @@ export function ReviewStep({
   values,
   set,
   errorFor,
+  blur,
   goTo,
 }: StepProps & { goTo: (step: number) => void }) {
   const pkg = getPackageById(values.packageId);
@@ -779,6 +781,13 @@ export function ReviewStep({
           </a>
           . I understand my plan is billed monthly starting today and renews automatically until I cancel.
         </CheckboxField>
+        <TextField
+          id="termsName" label="Type your full name" required autoComplete="name" maxLength={TERMS_NAME_MAX}
+          className="mt-5 max-w-md"
+          hint="This is your signature. We save it with the date, your IP address and your browser."
+          value={values.termsName} onValueChange={(v) => set("termsName", v)}
+          onBlur={blur("termsName")} error={errorFor("termsName")}
+        />
       </div>
     </div>
   );

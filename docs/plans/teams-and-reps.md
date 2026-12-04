@@ -1720,8 +1720,13 @@ The database is wiped before go-live, so there is no test-data flag anywhere.
 **Go-live steps**
 1. All five stages deployed, SQL run in production, each stage's database
    scope tests passed.
-2. Attorney-approved Terms and privacy wording live, `LEGAL_VERSION_DATE`
-   bumped. The privacy policy update covers the IP address and user agent
+2. Attorney review of the reseller line ("You may sign up through an
+   authorized Dioshift partner...") in `content/legal/terms.md` section 1 and
+   in the client confirmation email (`PARTNER_LINE` in
+   `lib/emails/signup.ts`). Stage 2 put the plan's wording in as is and bumped
+   `LEGAL_VERSION_DATE` to 2026-12-04; if the attorney changes it, update both
+   places and bump the date again. Attorney-approved Terms and privacy wording
+   live, `LEGAL_VERSION_DATE` bumped. The privacy policy update covers the IP address and user agent
    stored with the Terms record and the 60 day `ds_ref` partner cookie (same
    attorney review as the Terms partner line).
 3. `npm run test:db:cleanup` (dry run): nothing left from test runs. If

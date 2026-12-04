@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { logActivity } from "@/lib/admin/activity";
 import { requireAdmin } from "@/lib/admin/auth";
@@ -19,6 +20,8 @@ import {
   campaignStatus,
   requiresActiveBilling,
 } from "@/lib/admin/status";
+import { notifyClientOwner } from "@/lib/emails/rep-notify";
+import { buildRepCancellationScheduledEmail } from "@/lib/emails/reps";
 import { getSignup, type CampaignStatus, type SignupRow } from "@/lib/signups";
 import { getStripe, isOurs } from "@/lib/stripe";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
@@ -335,6 +338,14 @@ export async function scheduleCancellation(_prev: ClientActionState, formData: F
     notice_date: noticeDate,
     reason: reason ?? null,
   });
+
+  // Email 7 to the client's rep and team admins, after the response. Never blocks or fails the action.
+  if (row.team_id && effectiveAt) {
+    const endsAt = effectiveAt;
+    after(() =>
+      notifyClientOwner(row, (client, portalUrl) => buildRepCancellationScheduledEmail(client, endsAt, portalUrl), "cancellation scheduled"),
+    );
+  }
 
   const { error } = await getSupabaseAdmin()
     .from("streaming_signups")

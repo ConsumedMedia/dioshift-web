@@ -15,8 +15,14 @@ function Check() {
   );
 }
 
+/** "Your rep: Mike Smith, Saga" under the summary, when the visitor came through a rep link. */
+function RepLine({ text, className }: { text?: string; className?: string }) {
+  if (!text) return null;
+  return <p className={className}>{text}</p>;
+}
+
 /** Desktop: sticky card beside the form. */
-export function OrderSummary({ pkg }: { pkg: Package }) {
+export function OrderSummary({ pkg, repLine }: { pkg: Package; repLine?: string }) {
   return (
     <Card highlight className="p-6 sm:p-7">
       <h2 className="text-xs font-semibold uppercase tracking-[0.18em] text-accent-soft">Order summary</h2>
@@ -43,12 +49,13 @@ export function OrderSummary({ pkg }: { pkg: Package }) {
           </li>
         ))}
       </ul>
+      <RepLine text={repLine} className="mt-6 border-t border-border pt-4 text-sm font-medium text-text" />
     </Card>
   );
 }
 
 /** Mobile: compact bar that expands to show the billing terms. */
-export function MobileOrderSummary({ pkg }: { pkg: Package }) {
+export function MobileOrderSummary({ pkg, repLine }: { pkg: Package; repLine?: string }) {
   return (
     <details className="group rounded-xl border border-accent/40 bg-accent/[0.06] lg:hidden">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
@@ -86,6 +93,7 @@ export function MobileOrderSummary({ pkg }: { pkg: Package }) {
           </li>
         ))}
       </ul>
+      <RepLine text={repLine} className="border-t border-accent/20 px-4 py-3 text-sm font-medium text-text" />
     </details>
   );
 }

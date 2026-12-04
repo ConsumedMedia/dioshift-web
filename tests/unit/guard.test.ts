@@ -106,7 +106,7 @@ describe("guard: portal code never reads unscoped data", () => {
   });
 });
 
-describe("copy rules in the stage 1 files", () => {
+describe("copy rules in the stage 1 and 2 files", () => {
   const BANNED = /—|\bunlock|\belevate|\bseamless|\bleverage|game-changer|\bempower/i;
   const files = [
     ...portalFiles,
@@ -119,7 +119,28 @@ describe("copy rules in the stage 1 files", () => {
     ...walk(join(ROOT, "lib", "auth")),
     join(ROOT, "lib", "emails", "teams.ts"),
     join(ROOT, "app", "admin", "_actions", "teams.ts"),
-  ].filter((f) => /\.tsx?$/.test(f));
+    // Stage 2
+    ...walk(join(ROOT, "app", "r")),
+    ...walk(join(ROOT, "components", "portal")),
+    join(ROOT, "components", "PartnerBar.tsx"),
+    join(ROOT, "lib", "attribution.ts"),
+    join(ROOT, "lib", "partner-names.ts"),
+    join(ROOT, "lib", "payments.ts"),
+    join(ROOT, "lib", "stripe-mode.ts"),
+    join(ROOT, "lib", "rep-links.ts"),
+    join(ROOT, "lib", "qr.ts"),
+    join(ROOT, "lib", "signup-row.ts"),
+    join(ROOT, "lib", "contact-save.ts"),
+    join(ROOT, "lib", "emails", "reps.ts"),
+    join(ROOT, "lib", "emails", "rep-notify.ts"),
+    join(ROOT, "lib", "emails", "signup.ts"),
+    join(ROOT, "lib", "admin", "sold-by.ts"),
+    join(ROOT, "app", "admin", "(panel)", "clients", "[id]", "SoldByPanel.tsx"),
+    join(ROOT, "app", "api", "signup", "route.ts"),
+    join(ROOT, "app", "api", "contact", "route.ts"),
+    join(ROOT, "app", "api", "stripe", "webhook", "route.ts"),
+    join(ROOT, "supabase", "2026-12-04_teams_2_attribution.sql"),
+  ].filter((f) => /\.(tsx?|sql)$/.test(f));
 
   it.each(files.map((f) => [rel(f), f]))("%s", (_name, file) => {
     expect(read(file)).not.toMatch(BANNED);

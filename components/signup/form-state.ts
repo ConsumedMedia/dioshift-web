@@ -40,6 +40,8 @@ export type FormValues = {
   additionalNotes: string;
 
   termsAccepted: boolean;
+  /** Typed full name, next to the Terms checkbox. */
+  termsName: string;
 };
 
 export function initialValues(packageId: PackageId): FormValues {
@@ -70,6 +72,7 @@ export function initialValues(packageId: PackageId): FormValues {
     creativeNotes: "",
     additionalNotes: "",
     termsAccepted: false,
+    termsName: "",
   };
 }
 

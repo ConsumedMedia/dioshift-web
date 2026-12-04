@@ -1,10 +1,14 @@
+import { cookies } from "next/headers";
+import { after } from "next/server";
 import { logActivity } from "@/lib/admin/activity";
-import { createCheckoutSession } from "@/lib/checkout";
-import { HONEYPOT_FIELD, fieldErrors, signupSchema, type SignupData } from "@/lib/signup-schema";
-import { CPM, getPackageById } from "@/lib/packages";
+import { REF_COOKIE, readAttributionSafely } from "@/lib/attribution";
+import { createCheckoutSession, type CheckoutSignup } from "@/lib/checkout";
+import { notifySignupStarted } from "@/lib/emails/rep-notify";
+import { HONEYPOT_FIELD, fieldErrors, signupSchema } from "@/lib/signup-schema";
+import { findPackage, getPriceBook } from "@/lib/packages";
 import { missingEnv } from "@/lib/env";
-import { TERMS_VERSION } from "@/lib/legal";
-import { rateLimit } from "@/lib/rate-limit";
+import { clientIp, rateLimit } from "@/lib/rate-limit";
+import { buildSignupInsert } from "@/lib/signup-row";
 import type { SignupRow } from "@/lib/signups";
 import { SUPABASE_ENV, getSupabaseAdmin } from "@/lib/supabase-admin";
 
@@ -23,7 +27,11 @@ function json(body: Body, status = 200) {
   return Response.json(body, { status });
 }
 
-const toCents = (dollars: number) => Math.round(dollars * 100);
+/** Columns read back after the insert: what Checkout and the rep emails need. */
+const RETURNED =
+  "id, email, business_name, contact_name, phone, package_id, impressions, monthly_price_cents, stripe_checkout_session_id, team_id, rep_id, attribution_source";
+type InsertedSignup = CheckoutSignup &
+  Pick<SignupRow, "contact_name" | "phone" | "attribution_source">;
 
 export async function POST(request: Request) {
   const limited = await rateLimit(request, "signup");
@@ -54,10 +62,15 @@ export async function POST(request: Request) {
   }
   const data = parsed.data;
 
-  // Price and impressions come only from lib/packages.ts. Anything the
-  // browser sent about price is ignored (the schema strips unknown keys).
-  const pkg = getPackageById(data.packageId);
-  if (!pkg) {
+  // Who sold it: the signed ds_ref cookie from a rep link, checked against
+  // the database now. No cookie, a bad one, or a lookup error: House.
+  const attribution = await readAttributionSafely((await cookies()).get(REF_COOKIE)?.value, "a signup");
+
+  // Price and impressions come only from the team's price book
+  // (lib/packages.ts). Anything the browser sent about price is ignored (the
+  // schema strips unknown keys).
+  const book = getPriceBook(attribution ? { price_book: attribution.team.priceBook } : null);
+  if (!findPackage(book, data.packageId)) {
     return json({ ok: false, error: "Please choose a package.", fields: { packageId: "Choose a package." } }, 400);
   }
 
@@ -72,25 +85,19 @@ export async function POST(request: Request) {
     return json({ ok: false, error: "Signups are temporarily unavailable. Please try again soon." }, 500);
   }
 
-  let row: Pick<
-    SignupRow,
-    "id" | "email" | "business_name" | "package_id" | "impressions" | "monthly_price_cents" | "stripe_checkout_session_id"
-  >;
+  let row: InsertedSignup;
   try {
+    // The Terms record: the typed name, the IP and the browser. The insert
+    // trigger opens the first ownership record for a team signup.
+    const insert = buildSignupInsert({
+      data,
+      attribution,
+      terms: { name: data.termsName, ip: clientIp(request), userAgent: request.headers.get("user-agent") },
+    });
     const { data: inserted, error } = await getSupabaseAdmin()
       .from("streaming_signups")
-      .insert({
-        status: "pending_payment",
-        package_id: pkg.id,
-        impressions: pkg.impressions,
-        monthly_price_cents: toCents(pkg.monthlyPrice),
-        cpm_cents: toCents(CPM),
-        ...toRow(data),
-        terms_accepted_at: new Date().toISOString(),
-        // Always the server's current version. Never read from the request.
-        terms_version: TERMS_VERSION,
-      })
-      .select("id, email, business_name, package_id, impressions, monthly_price_cents, stripe_checkout_session_id")
+      .insert(insert)
+      .select(RETURNED)
       .single();
 
     if (error || !inserted) {
@@ -111,7 +118,18 @@ export async function POST(request: Request) {
     package: row.package_id,
     impressions: row.impressions,
     price_cents: row.monthly_price_cents,
+    team: row.team_id,
+    rep: row.rep_id,
+    source: row.attribution_source,
   });
+
+  // Email 3 (or 12 for an inactive rep's link) to the rep and team admins,
+  // after the response. Failures are logged only.
+  if (row.team_id) {
+    const signup = row;
+    const oldRepName = attribution?.inactive ? attribution.member.displayName : null;
+    after(() => notifySignupStarted(signup, oldRepName));
+  }
 
   try {
     const checkoutUrl = await createCheckoutSession(row);
@@ -121,41 +139,4 @@ export async function POST(request: Request) {
     console.error(`[signup] Saved signup ${row.id} but could not create a Checkout Session:`, err);
     return json({ ok: false, error: CHECKOUT_FAILED, signupId: row.id }, 502);
   }
-}
-
-/** Map validated form data to table columns. Blank optional text becomes null. */
-function toRow(data: SignupData) {
-  const orNull = (v: string) => (v === "" ? null : v);
-  const isRadius = data.serviceAreaType === "radius";
-  const have = data.creativeStatus === "have";
-
-  return {
-    business_name: data.businessName,
-    contact_name: data.contactName,
-    email: data.email.toLowerCase(),
-    phone: data.phone,
-    website: orNull(data.website),
-    business_category:
-      data.businessCategory === "Other" ? `Other: ${data.businessCategoryOther}` : data.businessCategory,
-    business_city: data.businessCity,
-    business_state: data.businessState,
-    business_zip: data.businessZip,
-
-    service_area_type: data.serviceAreaType,
-    service_area_details: isRadius
-      ? `${data.radiusMiles} miles around ${data.businessCity}, ${data.businessState} ${data.businessZip}`
-      : data.serviceAreaDetails,
-    radius_miles: isRadius ? data.radiusMiles : null,
-    target_age_ranges: data.targetAgeRanges,
-    target_gender: data.targetGender,
-    target_household_income: orNull(data.targetHouseholdIncome),
-    target_interests: orNull(data.targetInterests),
-    preferred_start: data.preferredStart,
-
-    creative_status: data.creativeStatus,
-    creative_link: have ? data.creativeLink : null,
-    creative_specs_confirmed: have ? data.creativeSpecsConfirmed : false,
-    creative_notes: have ? null : orNull(data.creativeNotes),
-    additional_notes: orNull(data.additionalNotes),
-  };
 }

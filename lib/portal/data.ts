@@ -158,3 +158,40 @@ export async function countActiveMembers(s: PortalSession): Promise<{ teamAdmins
     reps: rows.filter((r) => r.role === "rep").length,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Selling: rep links (stage 2)
+// ---------------------------------------------------------------------------
+
+/** A member whose rep link the session may view. No email, rates or anything else. */
+export interface LinkMemberView {
+  id: string;
+  displayName: string;
+  slug: string;
+  role: MemberRole;
+}
+
+/**
+ * Whose links the session may view: a rep, only their own; a team admin,
+ * every active member of their team (plan 2.1, "Rep link and QR code").
+ */
+export async function listLinkMembers(s: PortalSession): Promise<LinkMemberView[]> {
+  const query = getSupabaseAdmin().from("reseller_members").select("id, display_name, slug, role").eq("active", true);
+  const { data, error } = await scopeMembers(query, s).order("display_name").limit(MAX_MEMBERS);
+  if (error) throw new Error(`Could not load links: ${error.message}`);
+  return ((data ?? []) as { id: string; display_name: string; slug: string; role: MemberRole }[]).map((m) => ({
+    id: m.id,
+    displayName: m.display_name,
+    slug: m.slug,
+    role: m.role,
+  }));
+}
+
+/** The team's price book ("standard" today), for the packages a link can point to. */
+export async function getMyPriceBookName(s: PortalSession): Promise<string> {
+  const query = getSupabaseAdmin().from("reseller_teams").select("price_book").eq("active", true);
+  const { data, error } = await scopeTeam(query, s).maybeSingle<{ price_book: string }>();
+  if (error) throw new Error(`Could not load the price book: ${error.message}`);
+  if (!data) notFound();
+  return data.price_book;
+}

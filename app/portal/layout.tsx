@@ -42,7 +42,10 @@ export default function PortalLayout({ children }: LayoutProps<"/portal">) {
 }
 
 function portalNavItems(session: PortalSession): PanelNavItem[] {
-  const items: PanelNavItem[] = [{ href: "/portal", label: "Overview", icon: "overview" }];
+  const items: PanelNavItem[] = [
+    { href: "/portal", label: "Overview", icon: "overview" },
+    { href: "/portal/sell", label: "Sell", icon: "sell" },
+  ];
   if (session.role === "team_admin") items.push({ href: "/portal/team", label: "Team", icon: "teams" });
   items.push({ href: "/portal/account", label: "Account", icon: "account" });
   return items;

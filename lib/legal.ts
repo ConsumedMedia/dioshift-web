@@ -6,7 +6,8 @@
  * signup (streaming_signups.terms_version), so we can always tell which
  * version a client agreed to.
  */
-const LEGAL_VERSION_DATE = "2026-11-25";
+// 2026-12-04: Terms section 1 adds the authorized partner line (teams and reps).
+const LEGAL_VERSION_DATE = "2026-12-04";
 
 /** Effective date of both documents, as YYYY-MM-DD. */
 export const LEGAL_EFFECTIVE_DATE = LEGAL_VERSION_DATE;
@@ -14,7 +15,7 @@ export const LEGAL_EFFECTIVE_DATE = LEGAL_VERSION_DATE;
 /** Saved on each signup row as the version of the Terms the client accepted. */
 export const TERMS_VERSION = LEGAL_VERSION_DATE;
 
-/** "2026-11-25" -> "November 25, 2026" */
+/** "2026-12-04" -> "December 4, 2026" */
 export function formatLegalDate(isoDate: string = LEGAL_EFFECTIVE_DATE): string {
   return new Date(`${isoDate}T00:00:00Z`).toLocaleDateString("en-US", {
     timeZone: "UTC",

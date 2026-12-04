@@ -8,6 +8,7 @@ import { EmptyState, LoadError, PageHeader, Panel, adminButton } from "@/compone
 import { requireAdmin } from "@/lib/admin/auth";
 import { clientsQueryString, filterClients, hasFilters, parseClientsQuery } from "@/lib/admin/clients-query";
 import { listSignups } from "@/lib/admin/data";
+import { filterOptions, loadOwnerDirectory, soldByOf, type OwnerDirectory } from "@/lib/admin/sold-by";
 import { formatCents, formatCount, formatDate } from "@/lib/admin/format";
 import { campaignStatus, cancelScheduled } from "@/lib/admin/status";
 import { formatPhone, mailtoHref, phoneHref } from "@/lib/admin/submission";
@@ -38,6 +39,16 @@ export default async function ClientsPage({ searchParams }: PageProps<"/admin/cl
     );
   }
 
+  // Team and rep names for "Sold by" and the filters. If they can't load, the list still shows.
+  let directory: OwnerDirectory | null = null;
+  try {
+    directory = await loadOwnerDirectory();
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error("[admin] Team names failed to load for the clients list:", err);
+  }
+  const soldBy = (row: SignupRow) => (directory ? soldByOf(row, directory) : row.team_id ? "Team" : "House");
+
   const now = new Date();
   const rows = filterClients(all, query, now);
 
@@ -55,7 +66,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/admin/cl
       />
 
       {/* key: reset the inputs when the URL changes (back button, Clear filters). */}
-      <ClientFilters key={qs} query={query} filtered={filtered} />
+      <ClientFilters key={qs} query={query} filtered={filtered} owners={directory ? filterOptions(directory) : null} />
 
       {rows.length === 0 ? (
         <Panel>
@@ -76,6 +87,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/admin/cl
                 <tr>
                   <th className="px-4 py-2.5 font-medium">Business</th>
                   <th className="px-2.5 py-2.5 font-medium">Contact</th>
+                  <th className="px-2.5 py-2.5 font-medium">Sold by</th>
                   <th className="px-2.5 py-2.5 font-medium">Phone</th>
                   <th className="px-2.5 py-2.5 font-medium">Email</th>
                   <th className="px-2.5 py-2.5 text-right font-medium">Plan</th>
@@ -99,6 +111,9 @@ export default async function ClientsPage({ searchParams }: PageProps<"/admin/cl
                       <span className="block whitespace-nowrap text-xs text-text-muted">Signed up {formatDate(row.created_at)}</span>
                     </td>
                     <td className="max-w-36 truncate px-2.5 py-2.5 text-text-dim">{row.contact_name}</td>
+                    <td className="max-w-40 truncate px-2.5 py-2.5 text-text-dim" title={soldBy(row)}>
+                      {soldBy(row)}
+                    </td>
                     <td className="whitespace-nowrap px-2.5 py-1.5">
                       <ContactValue kind="phone" row={row} />
                     </td>
@@ -158,6 +173,7 @@ export default async function ClientsPage({ searchParams }: PageProps<"/admin/cl
                 <p className="mt-2 truncate text-xs text-text-dim">
                   {formatCount(row.impressions)} impressions · {formatDate(row.created_at)}
                 </p>
+                <p className="mt-1 truncate text-xs text-text-dim">Sold by {soldBy(row)}</p>
                 <p className="mt-3 truncate text-sm font-medium text-text">{row.contact_name}</p>
                 <div className="relative z-10 mt-2 grid grid-cols-2 gap-2">
                   <ContactButton kind="phone" row={row} />

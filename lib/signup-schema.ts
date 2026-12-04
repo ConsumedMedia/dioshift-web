@@ -63,6 +63,10 @@ const PACKAGE_IDS = PACKAGES.map((p) => p.id) as [PackageId, ...PackageId[]];
 export const RADIUS_MIN = 1;
 export const RADIUS_MAX = 100;
 
+/** The typed full name on the review step (the signature on the Terms record). */
+export const TERMS_NAME_MIN = 2;
+export const TERMS_NAME_MAX = 100;
+
 /** How far ahead a start date can be picked. */
 const MAX_START_DAYS_AHEAD = 365;
 
@@ -214,6 +218,13 @@ export const signupSchema = z
 
     // Step 5
     termsAccepted: z.literal(true, { error: "Please check this box to continue." }),
+    // Saved as streaming_signups.terms_accepted_name with the IP and browser.
+    termsName: z
+      .string({ error: "Type your full name." })
+      .trim()
+      .min(1, "Type your full name.")
+      .min(TERMS_NAME_MIN, `Type your full name (at least ${TERMS_NAME_MIN} characters).`)
+      .max(TERMS_NAME_MAX, `Keep this under ${TERMS_NAME_MAX} characters.`),
   })
   .superRefine(
     (data, ctx) => {
@@ -289,7 +300,7 @@ export const STEP_FIELDS: readonly (readonly SignupField[])[] = [
     "preferredStart",
   ],
   ["creativeStatus", "creativeLink", "creativeSpecsConfirmed", "creativeNotes", "additionalNotes"],
-  ["termsAccepted"],
+  ["termsAccepted", "termsName"],
 ];
 
 export const ALL_FIELDS: readonly SignupField[] = STEP_FIELDS.flat();

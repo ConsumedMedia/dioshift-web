@@ -50,6 +50,7 @@ export default defineConfig({
       SUPABASE_SECRET_KEY: fileEnv.SUPABASE_SECRET_KEY ?? "",
       ADMIN_SESSION_SECRET: "zz-test-admin-secret-0123456789abcdefghijklmnop",
       PORTAL_SESSION_SECRET: "zz-test-portal-secret-0123456789abcdefghijklmnop",
+      REFERRAL_COOKIE_SECRET: "zz-test-referral-secret-0123456789abcdefghijklm",
       // A stand-in owner, so tests can check "an admin can't be a member" without touching admin_users.
       ADMIN_BOOTSTRAP_EMAIL: "zz-test-owner@example.test",
       // Never send email or call Stripe from a test.

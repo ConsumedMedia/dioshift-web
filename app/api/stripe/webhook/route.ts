@@ -1,15 +1,26 @@
 import Stripe from "stripe";
 import { logActivity } from "@/lib/admin/activity";
 import { cancellationOf, isAdminRequest, sameInstant } from "@/lib/admin/cancellation";
+import { notifyClientOwner } from "@/lib/emails/rep-notify";
+import {
+  buildClientPaidEmail,
+  buildRepCanceledEmail,
+  buildRepPaymentFailedEmail,
+  buildRepPaymentRecoveredEmail,
+} from "@/lib/emails/reps";
 import {
   sendPaymentFailedEmails,
   sendPaymentRecoveredEmails,
   sendSignupEmails,
   sendSubscriptionCanceledNotice,
+  type ClientPartner,
 } from "@/lib/emails/signup";
+import { ourInvoice, recordPayment, type InvoiceRef } from "@/lib/payments";
 import { getSignup, isSignupId, type SignupRow, type SignupStatus } from "@/lib/signups";
 import { idOf, isOurs } from "@/lib/stripe";
+import { eventMatchesMode, stripeKeyMode, type StripeMode } from "@/lib/stripe-mode";
 import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { loadOwnerSafely, ownerSoldBy, type Owner } from "@/lib/teams/owners";
 
 /*
  * Stripe webhook for streaming TV signups.
@@ -22,7 +33,14 @@ import { getSupabaseAdmin } from "@/lib/supabase-admin";
  *
  * Idempotency: every handler updates conditionally and only logs history or
  * sends email when its update actually changed a row, so Stripe retries and
- * duplicate deliveries never create a second history entry.
+ * duplicate deliveries never create a second history entry. Payment records
+ * (signup_payments) are idempotent on the invoice id.
+ *
+ * Mode guard: an event whose livemode doesn't match STRIPE_SECRET_KEY (a test
+ * event reaching production, or the reverse) is logged and ignored.
+ *
+ * Teams and reps: the software only reads Stripe. Rep emails go out after
+ * Dioshift's own emails, each in its own try/catch, and never cause a retry.
  */
 
 const ok = () => Response.json({ received: true });
@@ -50,6 +68,23 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid signature." }, { status: 400 });
   }
 
+  // Mode guard: never let a test event touch live data, or the reverse.
+  const keyMode = stripeKeyMode(process.env.STRIPE_SECRET_KEY);
+  if (!keyMode) {
+    console.error(
+      "[stripe-webhook] STRIPE_SECRET_KEY is missing or isn't an sk_/rk_ live or test key, so the event's mode can't be checked. " +
+        `Not processing ${event.type} (${event.id}). Set it in .env.local (see .env.example).`,
+    );
+    return Response.json({ error: "Webhook not configured." }, { status: 500 });
+  }
+  if (!eventMatchesMode(event.livemode, keyMode)) {
+    console.warn(
+      `[stripe-webhook] Mode mismatch: ignored ${event.livemode ? "live" : "test"} mode event ${event.id} (${event.type}) ` +
+        `because STRIPE_SECRET_KEY is a ${keyMode} key.`,
+    );
+    return ok();
+  }
+
   try {
     switch (event.type) {
       case "checkout.session.completed":
@@ -66,7 +101,7 @@ export async function POST(request: Request) {
         await onPaymentFailed(event.data.object);
         break;
       case "invoice.paid":
-        await onInvoicePaid(event.data.object);
+        await onInvoicePaid(event.data.object, keyMode);
         break;
       default:
         break;
@@ -135,13 +170,26 @@ async function onCheckoutPaid(session: Stripe.Checkout.Session, eventId: string)
     return;
   }
 
+  const owner = await loadOwnerSafely(row.team_id, row.rep_id, `signup ${row.id}`);
   try {
-    await sendSignupEmails(row);
+    await sendSignupEmails(row, { partner: clientPartner(owner), soldBy: ownerSoldBy(owner, row.team_id) });
   } catch (err) {
     // The row is already active, so a Stripe retry would skip the emails
     // anyway. Log loudly instead of returning 500.
     console.error(`[stripe-webhook] Signup ${row.id} is active, but sending its emails failed:`, err);
   }
+  // Email 4 to the rep and team admins. Never throws.
+  await notifyClientOwner(row, buildClientPaidEmail, "signed up and paid", owner);
+}
+
+/** The team and rep named in the client's confirmation email, or null for House or a team that's off. */
+function clientPartner(owner: Owner | null): ClientPartner | null {
+  if (!owner || !owner.team.active) return null;
+  const rep = owner.rep?.active ? owner.rep : null;
+  return {
+    teamName: owner.team.name,
+    rep: rep ? { name: rep.displayName, email: rep.email, phone: rep.phone } : null,
+  };
 }
 
 /** The signup on one of our subscriptions, matched by subscription id (and signup id when the metadata has one). */
@@ -187,6 +235,7 @@ async function onSubscriptionDeleted(subscription: Stripe.Subscription) {
     campaign_from: before.campaign_status !== "ended" ? before.campaign_status : null,
   });
 
+  const owner = await loadOwnerSafely(row.team_id, row.rep_id, `signup ${row.id}`);
   try {
     await sendSubscriptionCanceledNotice({
       signup: row,
@@ -194,10 +243,13 @@ async function onSubscriptionDeleted(subscription: Stripe.Subscription) {
       customerId: idOf(subscription.customer),
       subscriptionId: subscription.id,
       canceledAt: subscription.canceled_at ? new Date(subscription.canceled_at * 1000) : new Date(),
+      soldBy: ownerSoldBy(owner, row.team_id),
     });
   } catch (err) {
     console.error(`[stripe-webhook] Signup ${row.id} is canceled, but the admin notice failed:`, err);
   }
+  // Email 8 to the rep and team admins. Never throws.
+  await notifyClientOwner(row, buildRepCanceledEmail, "client canceled", owner);
 }
 
 /**
@@ -254,18 +306,6 @@ async function onSubscriptionUpdated(event: Stripe.CustomerSubscriptionUpdatedEv
 // Both updates are conditional on the current status, so a retried or
 // repeated event changes nothing and sends nothing.
 // ---------------------------------------------------------------------------
-
-type InvoiceRef = { subscriptionId: string; signupId: string | null };
-
-/** The subscription (and signup) behind one of our invoices, or null if it isn't ours. */
-function ourInvoice(invoice: Stripe.Invoice): InvoiceRef | null {
-  const details = invoice.parent?.subscription_details;
-  if (!isOurs(details?.metadata)) return null;
-  const subscriptionId = idOf(details?.subscription);
-  if (!subscriptionId) return null;
-  const signupId = details?.metadata?.signup_id;
-  return { subscriptionId, signupId: isSignupId(signupId) ? signupId : null };
-}
 
 /**
  * Moves the signup for this subscription from one status to another.
@@ -328,14 +368,19 @@ async function onPaymentFailed(invoice: Stripe.Invoice) {
     return;
   }
 
+  const owner = await loadOwnerSafely(row.team_id, row.rep_id, `signup ${row.id}`);
   try {
-    await sendPaymentFailedEmails(row, {
-      invoiceId: invoice.id ?? null,
-      amountCents: invoice.amount_due,
-      hostedInvoiceUrl: invoice.hosted_invoice_url ?? null,
-      attemptCount: invoice.attempt_count,
-      nextAttempt: invoice.next_payment_attempt ? new Date(invoice.next_payment_attempt * 1000) : null,
-    });
+    await sendPaymentFailedEmails(
+      row,
+      {
+        invoiceId: invoice.id ?? null,
+        amountCents: invoice.amount_due,
+        hostedInvoiceUrl: invoice.hosted_invoice_url ?? null,
+        attemptCount: invoice.attempt_count,
+        nextAttempt: invoice.next_payment_attempt ? new Date(invoice.next_payment_attempt * 1000) : null,
+      },
+      ownerSoldBy(owner, row.team_id),
+    );
   } catch (err) {
     // The row is already past_due, so a Stripe retry would skip the emails.
     // Log loudly instead of returning 500.
@@ -345,12 +390,26 @@ async function onPaymentFailed(invoice: Stripe.Invoice) {
       err,
     );
   }
+  // Email 5 to the rep and team admins. Never throws.
+  await notifyClientOwner(row, buildRepPaymentFailedEmail, "payment failed", owner);
 }
 
-/** An invoice was paid. If it settles a past_due plan: resume (active) and email the client and admins. */
-async function onInvoicePaid(invoice: Stripe.Invoice) {
+/**
+ * An invoice was paid. Every paid invoice (first payment and renewals) gets
+ * a payment record first. Then, if it settles a past_due plan: resume
+ * (active) and email the client, the admins, and the rep.
+ * Normal renewals send no email (the monthly summary comes in stage 5).
+ */
+async function onInvoicePaid(invoice: Stripe.Invoice, keyMode: StripeMode) {
   const ref = ourInvoice(invoice);
   if (!ref) return;
+
+  // Throws on database errors, so Stripe retries. Idempotent on the invoice id.
+  const recorded = await recordPayment(invoice, { keyMode });
+  if (!recorded.recorded && recorded.reason !== "duplicate" && recorded.reason !== "nothing_paid") {
+    console.warn(`[stripe-webhook] Invoice ${invoice.id} paid but not recorded: ${recorded.reason}.`);
+  }
+
   // The first invoice is handled by checkout.session.completed.
   if (invoice.billing_reason === "subscription_create") return;
 
@@ -360,12 +419,17 @@ async function onInvoicePaid(invoice: Stripe.Invoice) {
 
   await logActivity(row.id, "stripe", "payment_recovered", { amount_cents: invoice.amount_paid, invoice_id: invoice.id ?? null });
 
+  const owner = await loadOwnerSafely(row.team_id, row.rep_id, `signup ${row.id}`);
   try {
-    await sendPaymentRecoveredEmails(row, {
-      invoiceId: invoice.id ?? null,
-      amountCents: invoice.amount_paid,
-      hostedInvoiceUrl: invoice.hosted_invoice_url ?? null,
-    });
+    await sendPaymentRecoveredEmails(
+      row,
+      {
+        invoiceId: invoice.id ?? null,
+        amountCents: invoice.amount_paid,
+        hostedInvoiceUrl: invoice.hosted_invoice_url ?? null,
+      },
+      ownerSoldBy(owner, row.team_id),
+    );
   } catch (err) {
     console.error(
       `[stripe-webhook] ACTION NEEDED: signup ${row.id} (${row.business_name}) paid and is active again, so its ` +
@@ -373,4 +437,6 @@ async function onInvoicePaid(invoice: Stripe.Invoice) {
       err,
     );
   }
+  // Email 6 to the rep and team admins. Never throws.
+  await notifyClientOwner(row, buildRepPaymentRecoveredEmail, "payment recovered", owner);
 }

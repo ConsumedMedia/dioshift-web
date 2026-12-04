@@ -65,7 +65,24 @@ export interface SignupRow {
   launched_at: string | null;
   cancel_requested_at: string | null;
   cancel_effective_at: string | null;
+
+  /**
+   * Added in stage 2 of teams and reps (supabase/2026-12-04_teams_2_attribution.sql).
+   * team_id and rep_id are the current owner (null team = House).
+   */
+  team_id: string | null;
+  rep_id: string | null;
+  attribution_source: AttributionSource;
+  /** Whose link it was, even if that member is no longer active. */
+  attributed_member_id: string | null;
+  terms_accepted_via: "client_self" | "rep_device" | "client_email" | null;
+  terms_accepted_name: string | null;
+  terms_accepted_ip: string | null;
+  terms_accepted_user_agent: string | null;
 }
+
+/** How a client first came in. Never changes after the row is created. */
+export type AttributionSource = "house" | "rep_link" | "invite" | "rep_assisted" | "inactive_rep_link";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

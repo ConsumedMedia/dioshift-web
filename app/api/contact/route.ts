@@ -1,8 +1,14 @@
+import { cookies } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
+import { REF_COOKIE, ownerColumns, readAttributionSafely, type Attribution } from "@/lib/attribution";
+import { cameThroughLabel, saveContactMessage } from "@/lib/contact-save";
 import { HONEYPOT_FIELD, contactSchema, type ContactData } from "@/lib/contact-schema";
 import { escapeHtml, getResend, missingEnv } from "@/lib/email";
+import { buildRepMessageEmail, sendRepEmail } from "@/lib/emails/reps";
 import { rateLimit } from "@/lib/rate-limit";
-import { getSupabaseAdmin } from "@/lib/supabase-admin";
+import { getSiteUrl } from "@/lib/site-url";
+import { loadOwner, ownerRecipients } from "@/lib/teams/owners";
 
 const REQUIRED_ENV = ["RESEND_API_KEY", "CONTACT_FROM_EMAIL", "CONTACT_TO_EMAIL"] as const;
 
@@ -42,9 +48,14 @@ export async function POST(request: Request) {
     );
   }
 
+  // A visitor who came through a rep link: the message is saved with the
+  // team and rep, Dioshift's copy says who it came through, and the rep (with
+  // the team admins copied) gets email 9. No link: House, as before.
+  const attribution = await readAttributionSafely((await cookies()).get(REF_COOKIE)?.value, "a contact message");
+
   // Keep a copy for /admin/messages. A failure here is logged and never
   // changes what the visitor sees: the email below is still sent.
-  await saveMessage(parsed.data);
+  await saveContactMessage(parsed.data, attribution);
 
   const missing = missingEnv(REQUIRED_ENV);
   if (missing.length > 0) {
@@ -62,8 +73,8 @@ export async function POST(request: Request) {
       to: process.env.CONTACT_TO_EMAIL!,
       replyTo: data.email,
       subject: `New contact form message from ${data.businessName}`,
-      html: renderHtml(data),
-      text: renderText(data),
+      html: renderHtml(data, cameThroughLabel(attribution)),
+      text: renderText(data, cameThroughLabel(attribution)),
     });
     if (error) {
       console.error("[contact] Resend rejected the email:", error);
@@ -74,47 +85,55 @@ export async function POST(request: Request) {
     return json({ ok: false, error: "We couldn't send your message. Please try again." }, 500);
   }
 
+  // Email 9, after the response, once Dioshift's copy has gone out. Logged only on failure.
+  if (attribution) after(() => emailRep(data, attribution));
+
   return json({ ok: true });
 }
 
-async function saveMessage(data: ContactData): Promise<void> {
+/** Email 9: the message to the rep (or the team admins), reply-to the visitor. Never throws. */
+async function emailRep(data: ContactData, attribution: Attribution): Promise<void> {
   try {
-    const { error } = await getSupabaseAdmin().from("contact_messages").insert({
-      name: data.name,
-      business_name: data.businessName,
-      email: data.email,
-      phone: data.phone || null,
-      message: data.message,
-    });
-    if (error) console.error("[contact] Could not save the message to contact_messages:", error.message);
+    const { team_id, rep_id } = ownerColumns(attribution);
+    const recipients = ownerRecipients(await loadOwner(team_id, rep_id));
+    if (!recipients) return;
+    await sendRepEmail(
+      recipients,
+      buildRepMessageEmail(
+        { name: data.name, businessName: data.businessName, email: data.email, phone: data.phone ?? "", message: data.message },
+        `${getSiteUrl()}/portal`,
+      ),
+      data.email,
+    );
   } catch (err) {
-    console.error("[contact] Could not save the message to contact_messages:", err);
+    console.error("[contact] Could not send the message to the rep:", err);
   }
 }
 
-function rows(data: ContactData): Array<[string, string]> {
+function rows(data: ContactData, cameThrough: string | null): Array<[string, string]> {
   return [
     ["Name", data.name],
     ["Business name", data.businessName],
     ["Email", data.email],
     ["Phone", data.phone || "Not provided"],
+    ...(cameThrough ? ([["Came through", cameThrough]] as Array<[string, string]>) : []),
   ];
 }
 
-function renderText(data: ContactData): string {
+function renderText(data: ContactData, cameThrough: string | null): string {
   return [
     "New contact form message",
     "",
-    ...rows(data).map(([label, value]) => `${label}: ${value}`),
+    ...rows(data, cameThrough).map(([label, value]) => `${label}: ${value}`),
     "",
     "Message:",
     data.message,
   ].join("\n");
 }
 
-function renderHtml(data: ContactData): string {
+function renderHtml(data: ContactData, cameThrough: string | null): string {
   const cell = "padding:8px 12px;border-bottom:1px solid #e5e7eb;font-size:14px;vertical-align:top;";
-  const tableRows = rows(data)
+  const tableRows = rows(data, cameThrough)
     .map(
       ([label, value]) =>
         `<tr><td style="${cell}color:#6b7280;width:140px;">${escapeHtml(label)}</td><td style="${cell}color:#111827;">${escapeHtml(value)}</td></tr>`,

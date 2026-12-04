@@ -12,11 +12,18 @@
 //   "@example.test" (a team with any real-looking member is left alone and
 //   reported),
 // - members, rate changes, team history and retired slugs qualify only as
-//   children of a qualifying team.
+//   children of a qualifying team,
+// - a client (streaming_signups) or contact message qualifies only when its
+//   business name starts with "ZZ TEST" AND its email is a fake one (stage 2
+//   on). A qualifying team with any client or message that isn't fake is left
+//   alone and reported. A client's payments, ownership history, history and
+//   notes go with it.
 // Rows are deleted by id, children first. Never truncates, never deletes by
 // pattern alone, and only touches these dioshift-web tables:
-// reseller_activity, reseller_rate_changes, reseller_slug_history,
-// reseller_members, reseller_teams. Stage 3 adds the client tables.
+// signup_payments, signup_activity, signup_notes, signup_assignments,
+// streaming_signups, contact_messages, reseller_activity,
+// reseller_rate_changes, reseller_slug_history, reseller_members,
+// reseller_teams.
 //
 // See docs/plans/teams-and-reps.md, section 9.6.
 
@@ -27,6 +34,9 @@ import { createClient } from "@supabase/supabase-js";
 const TEAM_PREFIX = "zz-test-";
 const isFakeEmail = (email) => typeof email === "string" && email.startsWith("zz-test-") && email.endsWith("@example.test");
 const isFakeTeamName = (name) => typeof name === "string" && name.startsWith(TEAM_PREFIX);
+const isFakeBusiness = (name) => typeof name === "string" && name.startsWith("ZZ TEST");
+const isFakeClient = (row) => isFakeBusiness(row.business_name) && isFakeEmail(row.email);
+const missingTable = (error) => /does not exist|schema cache|column .* does not exist/i.test(error?.message ?? "");
 
 const execute = process.argv.includes("--execute");
 
@@ -55,14 +65,25 @@ const chunks = (items) => {
   return out;
 };
 
-async function select(table, columns, column, values) {
+async function select(table, columns, column, values, { optional = false } = {}) {
   const rows = [];
   for (const batch of chunks(values)) {
     const { data, error } = await db.from(table).select(columns).in(column, batch);
-    if (error) throw new Error(`${table}: ${error.message}`);
+    if (error) {
+      // A table or column from a later stage that isn't there yet: nothing to clean up in it.
+      if (optional && missingTable(error)) return [];
+      throw new Error(`${table}: ${error.message}`);
+    }
     rows.push(...(data ?? []));
   }
   return rows;
+}
+
+/** Fake clients and messages matched by both patterns (business name and email). */
+async function fakeByPattern(table) {
+  const { data, error } = await db.from(table).select("id, business_name, email").like("business_name", "ZZ TEST%");
+  if (error) throw new Error(`${table}: ${error.message}`);
+  return (data ?? []).filter(isFakeClient);
 }
 
 async function main() {
@@ -82,12 +103,24 @@ async function main() {
   const teams = (candidates ?? []).filter((t) => isFakeTeamName(t.name));
   const members = teams.length ? await select("reseller_members", "id, team_id, email", "team_id", teams.map((t) => t.id)) : [];
 
+  // Clients and messages in those teams (stage 2 on; none before the stage 2 SQL).
+  const candidateIds = teams.map((t) => t.id);
+  const [teamClients, teamMessages] = await Promise.all([
+    candidateIds.length ? select("streaming_signups", "id, team_id, business_name, email", "team_id", candidateIds, { optional: true }) : [],
+    candidateIds.length ? select("contact_messages", "id, team_id, business_name, email", "team_id", candidateIds, { optional: true }) : [],
+  ]);
+
   const qualifying = [];
   for (const team of teams) {
     const its = members.filter((m) => m.team_id === team.id);
     const real = its.filter((m) => !isFakeEmail(m.email));
     if (real.length) {
       console.log(`Leaving alone: team "${team.name}" has members that aren't fake: ${real.map((m) => m.email).join(", ")}`);
+      continue;
+    }
+    const realClients = [...teamClients, ...teamMessages].filter((r) => r.team_id === team.id && !isFakeClient(r));
+    if (realClients.length) {
+      console.log(`Leaving alone: team "${team.name}" has clients or messages that aren't fake: ${realClients.map((r) => r.business_name).join(", ")}`);
       continue;
     }
     qualifying.push({ team, members: its });
@@ -101,7 +134,30 @@ async function main() {
     memberIds.length ? select("reseller_slug_history", "slug", "member_id", memberIds) : [],
   ]);
 
+  // Fake clients and messages: those in qualifying teams, plus any matching both patterns (House, or moved to House).
+  const signupIds = new Set([
+    ...teamClients.filter((r) => teamIds.includes(r.team_id)).map((r) => r.id),
+    ...(await fakeByPattern("streaming_signups")).map((r) => r.id),
+  ]);
+  const messageIds = new Set([
+    ...teamMessages.filter((r) => teamIds.includes(r.team_id)).map((r) => r.id),
+    ...(await fakeByPattern("contact_messages")).map((r) => r.id),
+  ]);
+  const signupList = [...signupIds];
+  const [payments, signupActivity, notes, assignments] = await Promise.all(
+    ["signup_payments", "signup_activity", "signup_notes", "signup_assignments"].map((table) =>
+      signupList.length ? select(table, "id", "signup_id", signupList, { optional: true }) : [],
+    ),
+  );
+
+  // Children first: payments block deleting a client, and clients and messages block deleting a team.
   const plan = [
+    ["signup_payments", "id", payments.map((r) => r.id)],
+    ["signup_activity", "id", signupActivity.map((r) => r.id)],
+    ["signup_notes", "id", notes.map((r) => r.id)],
+    ["signup_assignments", "id", assignments.map((r) => r.id)],
+    ["streaming_signups", "id", signupList],
+    ["contact_messages", "id", [...messageIds]],
     ["reseller_activity", "id", activity.map((r) => r.id)],
     ["reseller_rate_changes", "id", rates.map((r) => r.id)],
     ["reseller_slug_history", "slug", slugs.map((r) => r.slug)],

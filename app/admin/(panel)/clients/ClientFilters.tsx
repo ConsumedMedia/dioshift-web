@@ -19,7 +19,21 @@ import { BILLING, BILLING_KEYS, CAMPAIGN, CAMPAIGN_STATUSES } from "@/lib/admin/
  * left out of the URL; without it, the form still works as a plain GET.
  * Selects apply as soon as they change; search applies on Enter or Search.
  */
-export function ClientFilters({ query, filtered }: { query: ClientsQuery; filtered: boolean }) {
+export interface OwnerFilterOptions {
+  teams: { id: string; name: string; active: boolean }[];
+  members: { id: string; name: string; teamName: string; active: boolean }[];
+}
+
+export function ClientFilters({
+  query,
+  filtered,
+  owners,
+}: {
+  query: ClientsQuery;
+  filtered: boolean;
+  /** Null when the team names couldn't be loaded: the Team and Rep filters are left out. */
+  owners: OwnerFilterOptions | null;
+}) {
   const router = useRouter();
   const submit = (e: React.ChangeEvent<HTMLSelectElement>) => e.currentTarget.form?.requestSubmit();
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -53,6 +67,29 @@ export function ClientFilters({ query, filtered }: { query: ClientsQuery; filter
         </button>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        {owners && (
+          <>
+            <select name="team" defaultValue={query.team ?? ""} onChange={submit} aria-label="Team" className={selectClass}>
+              <option value="">All teams and House</option>
+              <option value="house">House</option>
+              {owners.teams.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                  {t.active ? "" : " (off)"}
+                </option>
+              ))}
+            </select>
+            <select name="rep" defaultValue={query.rep ?? ""} onChange={submit} aria-label="Rep" className={selectClass}>
+              <option value="">All reps</option>
+              <option value="none">Team, no rep</option>
+              {owners.members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({m.teamName}){m.active ? "" : ", off"}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
         <select name="billing" defaultValue={query.billing ?? ""} onChange={submit} aria-label="Billing status" className={selectClass}>
           <option value="">All billing</option>
           {BILLING_KEYS.map((key) => (

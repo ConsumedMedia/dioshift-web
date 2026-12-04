@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { PageHero } from "@/components/PageHero";
 import { SignupForm } from "@/components/signup/SignupForm";
 import { Card } from "@/components/ui/Card";
+import { REF_COOKIE } from "@/lib/attribution";
 import { getPackageById } from "@/lib/packages";
+import { partnerNamesFromCookie } from "@/lib/partner-names";
+import { repLineText } from "@/lib/teams/names";
 import { STARTING_PRICE, pageMetadata } from "@/lib/metadata";
 import { JsonLd } from "@/components/JsonLd";
 import { breadcrumbJsonLd } from "@/lib/structured-data";
@@ -25,14 +29,23 @@ export default function SignupPage({ searchParams }: PageProps<"/signup">) {
       />
       {/*
         The hero above is prerendered. Only the form waits on the URL
-        (?package=), so it streams in at request time inside this boundary.
+        (?package=) and the rep link cookie, so it streams in at request time
+        inside this boundary.
       */}
       <Suspense fallback={<SignupFormFallback />}>
-        {searchParams.then(({ package: pkg }) => (
-          <SignupForm initialPackageId={getPackageById(typeof pkg === "string" ? pkg : undefined)?.id} />
-        ))}
+        <SignupFormLoader searchParams={searchParams} />
       </Suspense>
     </>
+  );
+}
+
+async function SignupFormLoader({ searchParams }: { searchParams: PageProps<"/signup">["searchParams"] }) {
+  const [{ package: pkg }, cookieStore] = await Promise.all([searchParams, cookies()]);
+  // "Your rep: Mike Smith, Saga". Display only: /api/signup resolves the cookie again itself.
+  const names = await partnerNamesFromCookie(cookieStore.get(REF_COOKIE)?.value);
+  const repLine = names ? repLineText(names) : null;
+  return (
+    <SignupForm initialPackageId={getPackageById(typeof pkg === "string" ? pkg : undefined)?.id} repLine={repLine ?? undefined} />
   );
 }
 

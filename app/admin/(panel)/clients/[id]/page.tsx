@@ -10,7 +10,8 @@ import { Alert, Empty, Field, FieldList, LoadError, Panel, PanelHeader } from "@
 import { actorLabel, describeActivity, type ActivityEntry } from "@/lib/admin/activity";
 import { requireAdmin } from "@/lib/admin/auth";
 import { clientsQueryString, parseClientsQuery } from "@/lib/admin/clients-query";
-import { listActivity, listNotes, type SignupNote } from "@/lib/admin/data";
+import { listActivity, listAssignments, listNotes, type SignupAssignment, type SignupNote } from "@/lib/admin/data";
+import { loadOwnerDirectory, type OwnerDirectory } from "@/lib/admin/sold-by";
 import { formatCents, formatCount, formatDate, formatDateTime, todayInNewYork, ymdInNewYork } from "@/lib/admin/format";
 import { campaignStatus, cancelScheduled } from "@/lib/admin/status";
 import { SERVICE_AREA, buildSubmission, sectionsById } from "@/lib/admin/submission";
@@ -20,6 +21,7 @@ import { stripeDashboardUrl } from "@/lib/stripe";
 import { CampaignActions } from "./CampaignActions";
 import { CancellationActions } from "./CancellationActions";
 import { NotesPanel } from "./NotesPanel";
+import { SoldByPanel } from "./SoldByPanel";
 
 export const metadata: Metadata = { title: "Client" };
 
@@ -52,6 +54,21 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/a
     unstable_rethrow(err);
     console.error(`[admin] Notes or history for ${row.id} failed to load:`, err);
   }
+
+  // Sold by: each part loads on its own, so one failure doesn't hide the rest of the page.
+  const signupId = row.id;
+  const [directory, assignments] = await Promise.all([
+    loadOwnerDirectory().catch((err: unknown): OwnerDirectory | null => {
+      unstable_rethrow(err);
+      console.error(`[admin] Team names for ${signupId} failed to load:`, err);
+      return null;
+    }),
+    listAssignments(signupId).catch((err: unknown): SignupAssignment[] | null => {
+      unstable_rethrow(err);
+      console.error(`[admin] Ownership history for ${signupId} failed to load:`, err);
+      return null;
+    }),
+  ]);
 
   const now = new Date();
   const today = todayInNewYork(now);
@@ -239,6 +256,9 @@ export default async function ClientPage({ params, searchParams }: PageProps<"/a
               </div>
             )}
           </Panel>
+
+          {/* Sold by: team, rep, how they came in, ownership history, Terms record. Read only. */}
+          <SoldByPanel row={row} directory={directory} assignments={assignments} className="order-5 lg:order-none" />
 
           {/* 5. Notes */}
           <Panel className="order-5 lg:order-none">

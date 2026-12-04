@@ -51,6 +51,31 @@ export function getPackageById(id: string | null | undefined): Package | undefin
   return PACKAGES.find((p) => p.id === id);
 }
 
+/** A team's prices. Only "standard" (the packages above) exists today. */
+export interface PriceBook {
+  packages: Package[];
+  /** Retail CPM in dollars. */
+  cpm: number;
+}
+
+/**
+ * The price book for a team, or for House (null). Signup, the rep link
+ * builder and the link route all call this with the team, so per-team pricing
+ * can be added later in one place. Commissions never read it: they use each
+ * client's stored cpm_cents.
+ */
+export function getPriceBook(team: { price_book: string } | null | undefined): PriceBook {
+  const name = team?.price_book ?? "standard";
+  if (name !== "standard") throw new Error(`Unknown price book: ${name}`);
+  return { packages: PACKAGES, cpm: CPM };
+}
+
+/** A package in a price book, by id. */
+export function findPackage(book: PriceBook, id: string | null | undefined): Package | undefined {
+  if (!id) return undefined;
+  return book.packages.find((p) => p.id === id);
+}
+
 /** The package flagged "Most Popular" (falls back to the first package). */
 export const POPULAR_PACKAGE: Package = PACKAGES.find((p) => p.popular) ?? PACKAGES[0];
 

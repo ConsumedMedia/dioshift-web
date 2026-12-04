@@ -12,7 +12,7 @@ import { cn } from "@/lib/cn";
  * The items come from the layout, so each area decides what it shows.
  */
 
-export type PanelIcon = "overview" | "clients" | "messages" | "admins" | "teams" | "account";
+export type PanelIcon = "overview" | "clients" | "messages" | "admins" | "teams" | "account" | "sell";
 
 export interface PanelNavItem {
   href: string;

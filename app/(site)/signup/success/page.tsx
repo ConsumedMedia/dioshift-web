@@ -9,6 +9,7 @@ import { pageMetadata } from "@/lib/metadata";
 import { formatImpressions, formatPrice, getPackageById } from "@/lib/packages";
 import { getSignup, type SignupRow } from "@/lib/signups";
 import { getStripe, isOurs } from "@/lib/stripe";
+import { loadOwnerSafely } from "@/lib/teams/owners";
 
 export const metadata: Metadata = {
   ...pageMetadata({
@@ -87,6 +88,10 @@ async function Success({ sessionId }: { sessionId: string | undefined }) {
   const monthly = monthlyCents != null ? formatPrice(monthlyCents / 100) : null;
   const billingDay = billingDayOf(new Date(session.created * 1000));
 
+  // "Your rep, Mike Smith, will be in touch." for a client who came through an active rep.
+  const owner = signup?.rep_id ? await loadOwnerSafely(signup.team_id, signup.rep_id, `success page for ${signup.id}`) : null;
+  const repName = owner?.team.active && owner.rep?.active ? owner.rep.displayName : null;
+
   const summary: Array<[string, string]> = [["Business", businessName]];
   if (impressions) summary.push(["Package", `${formatImpressions(impressions)} impressions / mo`]);
   if (monthly) summary.push(["Monthly price", monthly]);
@@ -105,6 +110,12 @@ async function Success({ sessionId }: { sessionId: string | undefined }) {
       }
     >
       <SummaryList items={summary} />
+
+      {repName && (
+        <p className="mt-5 rounded-xl border border-accent/25 bg-accent/[0.07] px-4 py-3 text-[15px] leading-relaxed text-text">
+          Your rep, {repName}, will be in touch.
+        </p>
+      )}
 
       {/* Confirmed paid signup only: this branch runs after payment_status === "paid". */}
       {pkg && monthlyCents != null && (
